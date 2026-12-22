@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+:root {
+  --nuna-espresso: #2b1a12;
+  --nuna-cream: #fff8ee;
+  --nuna-caramel: #b45309;
+  --nuna-caramel-dark: #92400e;
+  --nuna-sage: #3f6212;
+  --nuna-border: #e7d8c9;
+  --nuna-danger: #b91c1c;
+  --nuna-focus: #1d4ed8;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--nuna-cream);
+  color: var(--nuna-espresso);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  min-height: 100dvh;
+}
+
+:focus-visible {
+  outline: 3px solid var(--nuna-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

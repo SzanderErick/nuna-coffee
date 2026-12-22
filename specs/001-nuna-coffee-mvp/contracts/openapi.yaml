@@ -1,0 +1,2767 @@
+openapi: 3.1.0
+info:
+  title: Nuna Coffee MVP API
+  version: 2.0.0
+  description: |
+    Contract-first REST API for the Nuna Coffee MVP built with Next.js (App Router) on Vercel,
+    Supabase (PostgreSQL, Admin-only Auth, Storage) and a server-side Make webhook.
+
+    Conventions:
+    - All endpoints are under `/api`; JSON bodies unless noted (`multipart/form-data` for order
+      creation with proof upload and payment QR upload).
+    - Money amounts are integer centavos in `BOB` (`currency = "BOB"`), tax-inclusive.
+    - Timestamps are ISO-8601 UTC strings; business dates/hours use `America/La_Paz` (UTC-4).
+    - Errors use `ErrorResponse` with stable `error.code` values (see `contracts/order-lifecycle.md`).
+    - Public endpoints require no authentication; customers are guest-only (no customer accounts).
+    - Admin endpoints under `/api/admin/*` require a Supabase Auth admin session (cookie managed by
+      `@supabase/ssr`). Unauthenticated -> `401 UNAUTHENTICATED`; optional `ADMIN_EMAILS` allowlist
+      mismatch -> `403 FORBIDDEN`.
+    - Store hours: 09:00–12:00 and 16:00–21:00 `America/La_Paz` (open iff 09:00<=t<12:00 or
+      16:00<=t<21:00). Ordering requires acceptingOrders=true AND isOpenNow=true.
+    - Delivery is allowed only when StoreSettings.deliveryEnabled=true.
+    - QR payments require StoreSettings.paymentQrImagePath configured and a valid proof image part.
+    - `MAKE_WEBHOOK_URL` is invoked server-side after successful order creation; never fails orders.
+servers:
+  - url: https://nuna-coffee.example.vercel.app
+    description: Production (Vercel)
+  - url: http://localhost:3000
+    description: Local development
+tags:
+  - name: Public
+    description: Customer-facing endpoints (guest, no authentication)
+  - name: Admin Auth
+    description: Supabase Auth admin authentication
+  - name: Admin Orders
+    description: Admin order board, proof review, status transitions, payment verification
+  - name: Admin Menu
+    description: Menu administration and availability toggles (Admin only)
+  - name: Admin Settings
+    description: Store settings, delivery toggle/warnings, payment QR image (Admin only)
+  - name: System
+    description: Health and operational endpoints
+
+paths:
+  /api/health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Health check
+      responses:
+        "200":
+          description: Service and database are healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/menu:
+    get:
+      tags: [Public]
+      operationId: getPublicMenu
+      summary: Get public menu and store status
+      description: |
+        Returns public store status plus active categories (ordered by displayOrder, createdAt, id)
+        with publicly visible products (active product in active category; ordered by displayOrder,
+        createdAt, id), active option groups and active options. Unavailable items are included with
+        `isAvailable: false` for "Agotado" display. Archived/inactive entities are excluded.
+      responses:
+        "200":
+          description: Public menu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/store/status:
+    get:
+      tags: [Public]
+      operationId: getPublicStoreStatus
+      summary: Get public store status (hours, open/closed, delivery, WhatsApp, QR, creator)
+      responses:
+        "200":
+          description: Public store status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicStoreStatus"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/products/{slug}:
+    get:
+      tags: [Public]
+      operationId: getPublicProduct
+      summary: Get a publicly visible product by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 80
+      responses:
+        "200":
+          description: Public product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicProduct"
+        "404":
+          $ref: "#/components/responses/ProductNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/orders:
+    post:
+      tags: [Public]
+      operationId: createOrder
+      summary: Place a pickup or delivery order (cash or QR with proof upload)
+      description: |
+        Accepts `multipart/form-data` with a JSON `payload` part (`OrderCreatePayload`) and an
+        optional binary `paymentProof` image part (required iff `paymentMethod = QR`, forbidden for
+        `CASH_ON_PICKUP`). Validates store hours/acceptingOrders, delivery toggle, fulfillment
+        fields, payment method/QR configuration/proof file, item/option availability and selection
+        rules, quantities, and expected prices server-side. Computes totals in centavos, uploads the
+        proof privately for QR orders, allocates the daily order number and tracking token
+        atomically, snapshots items/options, records the initial status event, invokes the Make
+        webhook server-side (best-effort; never fails the order), and returns the confirmation with
+        `whatsappUrl`. Rate limit: 10 requests/minute/IP.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [payload]
+              properties:
+                payload:
+                  type: string
+                  description: JSON-encoded `OrderCreatePayload` object (validated against that schema; invalid JSON -> 400 BAD_REQUEST, schema violations -> 422 VALIDATION_ERROR).
+                paymentProof:
+                  type: string
+                  format: binary
+                  description: QR payment proof image; required for QR orders, forbidden for CASH_ON_PICKUP; JPEG/PNG/WebP, 1 byte–5,242,880 bytes.
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderCreatedResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: |
+            Business conflict: `STORE_CLOSED`, `DELIVERY_UNAVAILABLE`, `QR_NOT_CONFIGURED`,
+            `ITEM_UNAVAILABLE`, `OPTION_UNAVAILABLE`, `INVALID_SELECTION`, `CART_LIMIT_EXCEEDED`, or
+            `PRICE_CHANGED`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                storeClosed:
+                  value:
+                    error:
+                      code: STORE_CLOSED
+                      message: La tienda no está recibiendo pedidos en este momento.
+                deliveryUnavailable:
+                  value:
+                    error:
+                      code: DELIVERY_UNAVAILABLE
+                      message: El delivery no está disponible en este momento. Elige recojo en tienda.
+                qrNotConfigured:
+                  value:
+                    error:
+                      code: QR_NOT_CONFIGURED
+                      message: El pago por QR no está disponible por ahora. Elige efectivo al recoger.
+                priceChanged:
+                  value:
+                    error:
+                      code: PRICE_CHANGED
+                      message: Los precios del menú cambiaron. Revisa tu pedido antes de confirmar.
+                      details:
+                        expectedTotalCents: 2800
+                        currentTotalCents: 3000
+                        items:
+                          - index: 0
+                            expectedUnitPriceCents: 2800
+                            currentUnitPriceCents: 3000
+                itemUnavailable:
+                  value:
+                    error:
+                      code: ITEM_UNAVAILABLE
+                      message: Uno de los productos ya no está disponible.
+                      details:
+                        index: 0
+                        productId: 0b6f7a9e-3a8d-4f6e-9d1e-2f4a6b8c0d1e
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          description: |
+            `UPLOAD_FAILED` (Supabase Storage failure; no order created) or `INTERNAL_ERROR`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/orders/{trackingToken}:
+    get:
+      tags: [Public]
+      operationId: getOrderByTrackingToken
+      summary: Track an order by private token
+      description: |
+        Public read-only tracking. Unknown or malformed tokens return `404 ORDER_NOT_FOUND` with no
+        partial data. Excludes customer name/phone, proof path/URL, admin actor identities, and webhook
+        data. Rate limit: 60 requests/minute/IP.
+      parameters:
+        - name: trackingToken
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+      responses:
+        "200":
+          description: Order tracking snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPublic"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/auth/login:
+    post:
+      tags: [Admin Auth]
+      operationId: adminLogin
+      summary: Admin sign in (Supabase Auth email/password)
+      description: |
+        Calls Supabase Auth `signInWithPassword` and sets Supabase SSR session cookies
+        (`HttpOnly`, `SameSite=Lax`, `Path=/`; `Secure` in production). Wrong credentials return a
+        generic `401 INVALID_CREDENTIALS`. Public sign-up is disabled; no customer login exists.
+        Rate limit: 10 requests/minute/IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminLoginRequest"
+      responses:
+        "200":
+          description: Signed in as admin
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: sb-project-auth-token=...; Path=/; HttpOnly; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMe"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          description: Invalid credentials (generic)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidCredentials:
+                  value:
+                    error:
+                      code: INVALID_CREDENTIALS
+                      message: Correo o contraseña incorrectos.
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/auth/logout:
+    post:
+      tags: [Admin Auth]
+      operationId: adminLogout
+      summary: Admin sign out
+      security:
+        - adminSession: []
+      responses:
+        "204":
+          description: Supabase session cookies cleared
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/auth/me:
+    get:
+      tags: [Admin Auth]
+      operationId: getAdminMe
+      summary: Get current authenticated admin
+      security:
+        - adminSession: []
+      responses:
+        "200":
+          description: Current admin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMe"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/orders:
+    get:
+      tags: [Admin Orders]
+      operationId: listAdminOrders
+      summary: List orders for the admin order board
+      description: |
+        `view=active` (default): orders in RECEIVED/PREPARING/READY, oldest-first by `createdAt`
+        then `orderNumber`, optionally filtered by `status`. `view=history`: COMPLETED/CANCELLED
+        orders for the business date (default today in `America/La_Paz`), newest-first by
+        `statusUpdatedAt` then `orderNumber`, optionally filtered by `status`. Requires Supabase Auth
+        admin session.
+      security:
+        - adminSession: []
+      parameters:
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum: [active, history]
+            default: active
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: date
+          in: query
+          description: Business date (YYYY-MM-DD) used only for `view=history`.
+          schema:
+            type: string
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Order list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/orders/{orderId}:
+    get:
+      tags: [Admin Orders]
+      operationId: getAdminOrder
+      summary: Get an admin order with status history and proof signed URL
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderDetail"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/orders/{orderId}/status:
+    patch:
+      tags: [Admin Orders]
+      operationId: updateAdminOrderStatus
+      summary: Advance or cancel an order
+      description: |
+        Allowed: `RECEIVED → PREPARING`, `PREPARING → READY`, `READY → COMPLETED`, and
+        `{RECEIVED, PREPARING, READY} → CANCELLED` with mandatory trimmed `reason` 1–200 chars.
+        Non-cancellation transitions must omit `reason`/send null. Records an `OrderStatusEvent`
+        with `changedByAuthUserId`/`changedByEmail`/timestamp atomically. Invalid/duplicate/skip
+        transitions -> `409 INVALID_TRANSITION` with `details.currentStatus`.
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusUpdateRequest"
+      responses:
+        "200":
+          description: Updated order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderDetail"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+        "409":
+          description: Invalid transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidTransition:
+                  value:
+                    error:
+                      code: INVALID_TRANSITION
+                      message: El pedido ya fue actualizado por otra persona.
+                      details:
+                        currentStatus: PREPARING
+                        requestedStatus: PREPARING
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/orders/{orderId}/payment:
+    patch:
+      tags: [Admin Orders]
+      operationId: updateAdminOrderPayment
+      summary: Mark an order as paid or unpaid
+      description: |
+        Independent of order status; allowed for non-cancelled orders; setting the current value is
+        idempotent `200`. Cancelled orders -> `409 ORDER_CANCELLED`.
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderPaymentUpdateRequest"
+      responses:
+        "200":
+          description: Updated order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderDetail"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+        "409":
+          description: Order is cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                orderCancelled:
+                  value:
+                    error:
+                      code: ORDER_CANCELLED
+                      message: No se puede cambiar el pago de un pedido cancelado.
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu:
+    get:
+      tags: [Admin Menu]
+      operationId: getAdminMenu
+      summary: Get full menu including archived/inactive records
+      security:
+        - adminSession: []
+      responses:
+        "200":
+          description: Full menu for admin management
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminMenuResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/categories:
+    post:
+      tags: [Admin Menu]
+      operationId: createCategory
+      summary: Create a category (Admin)
+      security:
+        - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryCreate"
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCategory"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/SlugConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/categories/{categoryId}:
+    patch:
+      tags: [Admin Menu]
+      operationId: updateCategory
+      summary: Update a category (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdate"
+      responses:
+        "200":
+          description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCategory"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/CategoryNotFound"
+        "409":
+          $ref: "#/components/responses/SlugConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin Menu]
+      operationId: archiveCategory
+      summary: Archive a category (Admin, soft delete)
+      description: Sets `isActive = false`; hides category and its products from public menu; nothing hard-deleted.
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/CategoryId"
+      responses:
+        "200":
+          description: Archived category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminCategory"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/CategoryNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/products:
+    post:
+      tags: [Admin Menu]
+      operationId: createProduct
+      summary: Create a product with optional nested option groups/options (Admin)
+      description: Persists product and nested option groups/options atomically; any failure persists nothing.
+      security:
+        - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductCreate"
+      responses:
+        "201":
+          description: Product created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProduct"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/SlugConflict"
+        "422":
+          description: Validation error, selection-rule violation, or invalid image URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/products/{productId}:
+    patch:
+      tags: [Admin Menu]
+      operationId: updateProduct
+      summary: Update a product (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Product updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProduct"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ProductNotFound"
+        "409":
+          $ref: "#/components/responses/SlugConflict"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin Menu]
+      operationId: archiveProduct
+      summary: Archive a product (Admin, soft delete)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Archived product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProduct"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ProductNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/products/{productId}/availability:
+    patch:
+      tags: [Admin Menu]
+      operationId: updateProductAvailability
+      summary: Toggle product availability (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvailabilityUpdateRequest"
+      responses:
+        "200":
+          description: Availability updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ProductNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/products/{productId}/option-groups:
+    post:
+      tags: [Admin Menu]
+      operationId: createOptionGroup
+      summary: Create an option group on a product (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptionGroupCreate"
+      responses:
+        "201":
+          description: Option group created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOptionGroup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ProductNotFound"
+        "422":
+          description: Validation error, selection-rule violation, or default-option conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/option-groups/{groupId}:
+    patch:
+      tags: [Admin Menu]
+      operationId: updateOptionGroup
+      summary: Update an option group (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptionGroupUpdate"
+      responses:
+        "200":
+          description: Option group updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOptionGroup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OptionGroupNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin Menu]
+      operationId: archiveOptionGroup
+      summary: Archive an option group (Admin, soft delete)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      responses:
+        "200":
+          description: Archived option group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOptionGroup"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OptionGroupNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/option-groups/{groupId}/options:
+    post:
+      tags: [Admin Menu]
+      operationId: createOption
+      summary: Create an option in a group (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/GroupId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptionCreate"
+      responses:
+        "201":
+          description: Option created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOption"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OptionGroupNotFound"
+        "422":
+          description: Validation error, invalid default option, or default conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/options/{optionId}:
+    patch:
+      tags: [Admin Menu]
+      operationId: updateOption
+      summary: Update an option (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OptionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OptionUpdate"
+      responses:
+        "200":
+          description: Option updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOption"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OptionNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin Menu]
+      operationId: archiveOption
+      summary: Archive an option (Admin, soft delete)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OptionId"
+      responses:
+        "200":
+          description: Archived option
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOption"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OptionNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/menu/options/{optionId}/availability:
+    patch:
+      tags: [Admin Menu]
+      operationId: updateOptionAvailability
+      summary: Toggle option availability (Admin)
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OptionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AvailabilityUpdateRequest"
+      responses:
+        "200":
+          description: Availability updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OptionNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/settings:
+    get:
+      tags: [Admin Settings]
+      operationId: getStoreSettings
+      summary: Get store settings, delivery warnings, and QR image info (Admin)
+      security:
+        - adminSession: []
+      responses:
+        "200":
+          description: Store settings with computed open/delivery status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreSettingsAdmin"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    patch:
+      tags: [Admin Settings]
+      operationId: updateStoreSettings
+      summary: Update store settings and delivery toggle (Admin)
+      description: |
+        Partial update. Toggling `deliveryEnabled` from false to true sets `deliveryEnabledAt=now()`;
+        toggling OFF clears it; sending the same value keeps the existing timestamp. Response includes
+        recomputed `deliveryWarnings` and `isOpenNow`.
+      security:
+        - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StoreSettingsUpdate"
+      responses:
+        "200":
+          description: Store settings updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StoreSettingsAdmin"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/payment-qr:
+    post:
+      tags: [Admin Settings]
+      operationId: uploadPaymentQr
+      summary: Upload or replace the single payment QR image (Admin)
+      description: |
+        Accepts `multipart/form-data` with `file` (JPEG/PNG/WebP, 1 byte–5,242,880 bytes). Uploads to
+        Supabase Storage bucket `payment-qr` (public read, single current object) using the
+        server-only service-role client, updates `paymentQrImagePath`/`paymentQrImageUrl`/
+        `paymentQrUpdatedAt`, and returns the new public URL. Invalid files -> `422 PROOF_INVALID`;
+        Storage failure -> `500 UPLOAD_FAILED` with previous state intact.
+      security:
+        - adminSession: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: QR image updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentQrResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          description: Invalid file (empty, wrong MIME, > 5 MB)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Storage upload failed; previous QR image and settings unchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                uploadFailed:
+                  value:
+                    error:
+                      code: UPLOAD_FAILED
+                      message: No se pudo subir la imagen del QR. Inténtalo de nuevo.
+
+components:
+  securitySchemes:
+    adminSession:
+      type: apiKey
+      in: cookie
+      name: sb-access-token
+      description: Supabase Auth session cookies managed by @supabase/ssr (`sb-*-auth-token` cookie pair). Use `POST /api/admin/auth/login` to establish.
+
+  parameters:
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CategoryId:
+      name: categoryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GroupId:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    OptionId:
+      name: optionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Malformed request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: BAD_REQUEST
+              message: La solicitud no es válida.
+    Unauthenticated:
+      description: Missing, invalid, or expired admin session
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAUTHENTICATED
+              message: Inicia sesión para continuar.
+    Forbidden:
+      description: Authenticated admin is not allowed (e.g., ADMIN_EMAILS allowlist)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: FORBIDDEN
+              message: No tienes permisos para esta acción.
+    ValidationError:
+      description: Validation error with field-level details (includes PROOF_REQUIRED/PROOF_INVALID/PROOF_UNEXPECTED where applicable)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: VALIDATION_ERROR
+              message: Revisa los campos marcados.
+              fieldErrors:
+                customerPhone:
+                  - Ingresa un número boliviano válido (7 u 8 dígitos).
+    OrderNotFound:
+      description: Order not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: ORDER_NOT_FOUND
+              message: Pedido no encontrado.
+    ProductNotFound:
+      description: Product not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: PRODUCT_NOT_FOUND
+              message: Producto no encontrado.
+    CategoryNotFound:
+      description: Category not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: CATEGORY_NOT_FOUND
+              message: Categoría no encontrada.
+    OptionGroupNotFound:
+      description: Option group not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: OPTION_GROUP_NOT_FOUND
+              message: Grupo de opciones no encontrado.
+    OptionNotFound:
+      description: Option not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: OPTION_NOT_FOUND
+              message: Opción no encontrada.
+    SlugConflict:
+      description: Slug already exists
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: SLUG_CONFLICT
+              message: Ya existe un elemento con ese slug.
+              fieldErrors:
+                slug:
+                  - Este slug ya está en uso.
+    TooManyRequests:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: TOO_MANY_REQUESTS
+              message: Demasiados intentos. Espera un momento e inténtalo de nuevo.
+    InternalError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: INTERNAL_ERROR
+              message: Ocurrió un error inesperado. Inténtalo de nuevo.
+
+  schemas:
+    ErrorCode:
+      type: string
+      enum:
+        - BAD_REQUEST
+        - VALIDATION_ERROR
+        - UNAUTHENTICATED
+        - INVALID_CREDENTIALS
+        - FORBIDDEN
+        - NOT_FOUND
+        - PRODUCT_NOT_FOUND
+        - ORDER_NOT_FOUND
+        - CATEGORY_NOT_FOUND
+        - OPTION_GROUP_NOT_FOUND
+        - OPTION_NOT_FOUND
+        - STORE_CLOSED
+        - DELIVERY_UNAVAILABLE
+        - QR_NOT_CONFIGURED
+        - ITEM_UNAVAILABLE
+        - OPTION_UNAVAILABLE
+        - INVALID_SELECTION
+        - CART_LIMIT_EXCEEDED
+        - PRICE_CHANGED
+        - INVALID_TRANSITION
+        - ORDER_CANCELLED
+        - SLUG_CONFLICT
+        - INVALID_SELECTION_RULES
+        - INVALID_DEFAULT_OPTION
+        - DEFAULT_OPTION_CONFLICT
+        - INVALID_IMAGE_URL
+        - PROOF_REQUIRED
+        - PROOF_INVALID
+        - PROOF_UNEXPECTED
+        - TOO_MANY_REQUESTS
+        - UPLOAD_FAILED
+        - INTERNAL_ERROR
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              $ref: "#/components/schemas/ErrorCode"
+            message:
+              type: string
+              minLength: 1
+            fieldErrors:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+            details:
+              type: object
+              additionalProperties: true
+
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status, db, time]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        db:
+          type: string
+          enum: [ok, error]
+        time:
+          type: string
+          format: date-time
+
+    BusinessHours:
+      type: object
+      additionalProperties: false
+      required: [morning, afternoon, timezone, utcOffset]
+      properties:
+        morning:
+          type: object
+          additionalProperties: false
+          required: [open, close]
+          properties:
+            open:
+              type: string
+              const: "09:00"
+            close:
+              type: string
+              const: "12:00"
+        afternoon:
+          type: object
+          additionalProperties: false
+          required: [open, close]
+          properties:
+            open:
+              type: string
+              const: "16:00"
+            close:
+              type: string
+              const: "21:00"
+        timezone:
+          type: string
+          const: America/La_Paz
+        utcOffset:
+          type: string
+          const: "-04:00"
+
+    CreatorProfile:
+      type: object
+      additionalProperties: false
+      required: [name, bio]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        bio:
+          type: string
+          minLength: 1
+          maxLength: 600
+
+    PublicStoreStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - storeName
+        - address
+        - whatsappNumber
+        - hours
+        - isOpenNow
+        - acceptingOrders
+        - orderingAvailable
+        - deliveryEnabled
+        - paymentQrImageUrl
+        - paymentQrUpdatedAt
+        - creator
+      properties:
+        storeName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        address:
+          type: string
+          const: "Renato Prada 20, entre Eduardo Pérez y G. Pacheco"
+        whatsappNumber:
+          type: string
+          pattern: "^\\+591\\d{7,8}$"
+        hours:
+          $ref: "#/components/schemas/BusinessHours"
+        isOpenNow:
+          type: boolean
+        acceptingOrders:
+          type: boolean
+        orderingAvailable:
+          type: boolean
+          description: "`acceptingOrders && isOpenNow`"
+        deliveryEnabled:
+          type: boolean
+        paymentQrImageUrl:
+          type: [string, "null"]
+          maxLength: 500
+          format: uri
+        paymentQrUpdatedAt:
+          type: [string, "null"]
+          format: date-time
+        creator:
+          $ref: "#/components/schemas/CreatorProfile"
+
+    SelectionType:
+      type: string
+      enum: [SINGLE, MULTI]
+    FulfillmentType:
+      type: string
+      enum: [PICKUP, DELIVERY]
+    PaymentMethod:
+      type: string
+      enum: [CASH_ON_PICKUP, QR]
+    PaymentStatus:
+      type: string
+      enum: [UNPAID, PAYMENT_SUBMITTED, PAID]
+    OrderStatus:
+      type: string
+      enum: [RECEIVED, PREPARING, READY, COMPLETED, CANCELLED]
+    DeliveryWarning:
+      type: string
+      enum: [OUTSIDE_BUSINESS_HOURS, ENABLED_OVER_4_HOURS]
+
+    PublicOption:
+      type: object
+      additionalProperties: false
+      required: [id, name, priceDeltaCents, isDefault, isAvailable, displayOrder]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        priceDeltaCents:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        isDefault:
+          type: boolean
+        isAvailable:
+          type: boolean
+        displayOrder:
+          type: integer
+          minimum: 0
+
+    PublicOptionGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - selectionType
+        - isRequired
+        - minSelections
+        - maxSelections
+        - displayOrder
+        - options
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        selectionType:
+          $ref: "#/components/schemas/SelectionType"
+        isRequired:
+          type: boolean
+        minSelections:
+          type: integer
+          minimum: 0
+          maximum: 10
+        maxSelections:
+          type: integer
+          minimum: 1
+          maximum: 10
+        displayOrder:
+          type: integer
+          minimum: 0
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicOption"
+
+    PublicProduct:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - categoryId
+        - name
+        - slug
+        - description
+        - basePriceCents
+        - imageUrl
+        - displayOrder
+        - isAvailable
+        - optionGroups
+      properties:
+        id:
+          type: string
+        categoryId:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        slug:
+          $ref: "#/components/schemas/Slug"
+        description:
+          type: [string, "null"]
+          maxLength: 300
+        basePriceCents:
+          type: integer
+          minimum: 100
+          maximum: 1000000
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: "^https?://"
+        displayOrder:
+          type: integer
+          minimum: 0
+        isAvailable:
+          type: boolean
+        optionGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicOptionGroup"
+
+    PublicCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, displayOrder, products]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        slug:
+          $ref: "#/components/schemas/Slug"
+        displayOrder:
+          type: integer
+          minimum: 0
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicProduct"
+
+    MenuResponse:
+      type: object
+      additionalProperties: false
+      required: [store, categories]
+      properties:
+        store:
+          $ref: "#/components/schemas/PublicStoreStatus"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/PublicCategory"
+
+    OrderCreateItem:
+      type: object
+      additionalProperties: false
+      required: [productId, quantity, optionIds]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+        optionIds:
+          type: array
+          uniqueItems: true
+          maxItems: 30
+          items:
+            type: string
+            format: uuid
+        notes:
+          type: [string, "null"]
+          maxLength: 200
+        expectedUnitPriceCents:
+          type: integer
+          minimum: 0
+          description: Optional client display price used only for staleness detection (`PRICE_CHANGED`).
+
+    OrderCreatePayload:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - customerName
+        - customerPhone
+        - fulfillmentType
+        - paymentMethod
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/OrderCreateItem"
+        customerName:
+          type: string
+          minLength: 2
+          maxLength: 60
+        customerPhone:
+          type: string
+          minLength: 7
+          maxLength: 18
+          pattern: "^[0-9+\\s-]+$"
+          description: Bolivian number with optional +591/591 prefix, spaces, or hyphens; normalized to +591 + 7–8 national digits.
+        fulfillmentType:
+          $ref: "#/components/schemas/FulfillmentType"
+        pickupTime:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 40
+          description: Required (trimmed 1–40) iff fulfillmentType=PICKUP; must be null/absent for DELIVERY.
+        deliveryReference:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 200
+          description: Required (trimmed 1–200) iff fulfillmentType=DELIVERY; must be null/absent for PICKUP.
+        notes:
+          type: [string, "null"]
+          maxLength: 300
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        expectedTotalCents:
+          type: integer
+          minimum: 0
+          description: Optional client display total used only for staleness detection (`PRICE_CHANGED`).
+
+    OrderItemOptionSnapshot:
+      type: object
+      additionalProperties: false
+      required: [id, optionId, optionName, priceDeltaCents]
+      properties:
+        id:
+          type: string
+        optionId:
+          type: [string, "null"]
+        optionName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        priceDeltaCents:
+          type: integer
+          minimum: 0
+          maximum: 100000
+
+    OrderItemSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - productId
+        - productName
+        - unitPriceCents
+        - quantity
+        - lineTotalCents
+        - notes
+        - options
+      properties:
+        id:
+          type: string
+        productId:
+          type: [string, "null"]
+        productName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        unitPriceCents:
+          type: integer
+          minimum: 100
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+        lineTotalCents:
+          type: integer
+          minimum: 100
+        notes:
+          type: [string, "null"]
+          maxLength: 200
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItemOptionSnapshot"
+
+    OrderStatusEventPublic:
+      type: object
+      additionalProperties: false
+      required: [id, fromStatus, toStatus, reason, createdAt]
+      properties:
+        id:
+          type: string
+        fromStatus:
+          oneOf:
+            - $ref: "#/components/schemas/OrderStatus"
+            - type: "null"
+        toStatus:
+          $ref: "#/components/schemas/OrderStatus"
+        reason:
+          type: [string, "null"]
+          maxLength: 200
+        createdAt:
+          type: string
+          format: date-time
+
+    OrderPublic:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - orderNumber
+        - status
+        - paymentMethod
+        - paymentStatus
+        - fulfillmentType
+        - pickupTime
+        - deliveryReference
+        - notes
+        - currency
+        - subtotalCents
+        - totalCents
+        - createdAt
+        - updatedAt
+        - statusUpdatedAt
+        - items
+        - statusEvents
+      properties:
+        id:
+          type: string
+        orderNumber:
+          $ref: "#/components/schemas/OrderNumber"
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentStatus:
+          $ref: "#/components/schemas/PaymentStatus"
+        fulfillmentType:
+          $ref: "#/components/schemas/FulfillmentType"
+        pickupTime:
+          type: [string, "null"]
+          maxLength: 40
+        deliveryReference:
+          type: [string, "null"]
+          maxLength: 200
+        notes:
+          type: [string, "null"]
+          maxLength: 300
+        currency:
+          type: string
+          const: BOB
+        subtotalCents:
+          type: integer
+          minimum: 100
+        totalCents:
+          type: integer
+          minimum: 100
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        statusUpdatedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderItemSnapshot"
+        statusEvents:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderStatusEventPublic"
+
+    OrderCreatedResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - orderNumber
+        - status
+        - paymentMethod
+        - paymentStatus
+        - fulfillmentType
+        - pickupTime
+        - deliveryReference
+        - notes
+        - currency
+        - subtotalCents
+        - totalCents
+        - createdAt
+        - updatedAt
+        - statusUpdatedAt
+        - items
+        - statusEvents
+        - trackingToken
+        - trackingUrl
+        - whatsappUrl
+      properties:
+        id:
+          type: string
+        orderNumber:
+          $ref: "#/components/schemas/OrderNumber"
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentStatus:
+          $ref: "#/components/schemas/PaymentStatus"
+        fulfillmentType:
+          $ref: "#/components/schemas/FulfillmentType"
+        pickupTime:
+          type: [string, "null"]
+          maxLength: 40
+        deliveryReference:
+          type: [string, "null"]
+          maxLength: 200
+        notes:
+          type: [string, "null"]
+          maxLength: 300
+        currency:
+          type: string
+          const: BOB
+        subtotalCents:
+          type: integer
+          minimum: 100
+        totalCents:
+          type: integer
+          minimum: 100
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        statusUpdatedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderItemSnapshot"
+        statusEvents:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderStatusEventPublic"
+        trackingToken:
+          $ref: "#/components/schemas/TrackingToken"
+        trackingUrl:
+          type: string
+          pattern: "^/order/[A-Za-z0-9_-]{32}$"
+        whatsappUrl:
+          type: string
+          pattern: "^https://wa\\.me/\\d+\\?text=.+$"
+
+    AdminLoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+
+    AdminMe:
+      type: object
+      additionalProperties: false
+      required: [id, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+          maxLength: 254
+
+    AdminOrderStatusEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - fromStatus
+        - toStatus
+        - reason
+        - changedByAuthUserId
+        - changedByEmail
+        - createdAt
+      properties:
+        id:
+          type: string
+        fromStatus:
+          oneOf:
+            - $ref: "#/components/schemas/OrderStatus"
+            - type: "null"
+        toStatus:
+          $ref: "#/components/schemas/OrderStatus"
+        reason:
+          type: [string, "null"]
+          maxLength: 200
+        changedByAuthUserId:
+          type: [string, "null"]
+        changedByEmail:
+          type: [string, "null"]
+          maxLength: 254
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminOrderSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - orderNumber
+        - status
+        - paymentMethod
+        - paymentStatus
+        - fulfillmentType
+        - pickupTime
+        - deliveryReference
+        - notes
+        - customerName
+        - customerPhone
+        - currency
+        - subtotalCents
+        - totalCents
+        - hasPaymentProof
+        - createdAt
+        - updatedAt
+        - statusUpdatedAt
+        - items
+      properties:
+        id:
+          type: string
+        orderNumber:
+          $ref: "#/components/schemas/OrderNumber"
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentStatus:
+          $ref: "#/components/schemas/PaymentStatus"
+        fulfillmentType:
+          $ref: "#/components/schemas/FulfillmentType"
+        pickupTime:
+          type: [string, "null"]
+          maxLength: 40
+        deliveryReference:
+          type: [string, "null"]
+          maxLength: 200
+        notes:
+          type: [string, "null"]
+          maxLength: 300
+        customerName:
+          type: string
+          minLength: 2
+          maxLength: 60
+        customerPhone:
+          type: string
+          pattern: "^\\+591\\d{7,8}$"
+        currency:
+          type: string
+          const: BOB
+        subtotalCents:
+          type: integer
+          minimum: 100
+        totalCents:
+          type: integer
+          minimum: 100
+        hasPaymentProof:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        statusUpdatedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderItemSnapshot"
+
+    AdminOrderDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - orderNumber
+        - status
+        - paymentMethod
+        - paymentStatus
+        - fulfillmentType
+        - pickupTime
+        - deliveryReference
+        - notes
+        - customerName
+        - customerPhone
+        - currency
+        - subtotalCents
+        - totalCents
+        - hasPaymentProof
+        - paymentProofUrl
+        - paymentProofMimeType
+        - paymentProofSizeBytes
+        - paymentProofUploadedAt
+        - createdAt
+        - updatedAt
+        - statusUpdatedAt
+        - items
+        - statusEvents
+      properties:
+        id:
+          type: string
+        orderNumber:
+          $ref: "#/components/schemas/OrderNumber"
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        paymentMethod:
+          $ref: "#/components/schemas/PaymentMethod"
+        paymentStatus:
+          $ref: "#/components/schemas/PaymentStatus"
+        fulfillmentType:
+          $ref: "#/components/schemas/FulfillmentType"
+        pickupTime:
+          type: [string, "null"]
+          maxLength: 40
+        deliveryReference:
+          type: [string, "null"]
+          maxLength: 200
+        notes:
+          type: [string, "null"]
+          maxLength: 300
+        customerName:
+          type: string
+          minLength: 2
+          maxLength: 60
+        customerPhone:
+          type: string
+          pattern: "^\\+591\\d{7,8}$"
+        currency:
+          type: string
+          const: BOB
+        subtotalCents:
+          type: integer
+          minimum: 100
+        totalCents:
+          type: integer
+          minimum: 100
+        hasPaymentProof:
+          type: boolean
+        paymentProofUrl:
+          type: [string, "null"]
+          format: uri
+          description: Server-generated signed URL for the private proof (TTL ≤ 600 s) or null.
+        paymentProofMimeType:
+          type: [string, "null"]
+          enum: [image/jpeg, image/png, image/webp, null]
+        paymentProofSizeBytes:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 5242880
+        paymentProofUploadedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        statusUpdatedAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/OrderItemSnapshot"
+        statusEvents:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/AdminOrderStatusEvent"
+
+    AdminOrderListResponse:
+      type: object
+      additionalProperties: false
+      required: [orders, total, limit, offset, businessDate]
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminOrderSummary"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        offset:
+          type: integer
+          minimum: 0
+        businessDate:
+          type: string
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+
+    OrderStatusUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [toStatus]
+      properties:
+        toStatus:
+          type: string
+          enum: [PREPARING, READY, COMPLETED, CANCELLED]
+        reason:
+          type: [string, "null"]
+          maxLength: 200
+          description: Required (trimmed, 1–200) iff toStatus=CANCELLED; otherwise omitted/null.
+
+    OrderPaymentUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [paymentStatus]
+      properties:
+        paymentStatus:
+          type: string
+          enum: [PAID, UNPAID]
+
+    AvailabilityUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [isAvailable]
+      properties:
+        isAvailable:
+          type: boolean
+
+    AvailabilityResponse:
+      type: object
+      additionalProperties: false
+      required: [id, isAvailable, updatedAt]
+      properties:
+        id:
+          type: string
+        isAvailable:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+
+    CategoryCreate:
+      type: object
+      additionalProperties: false
+      required: [name, slug]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        slug:
+          $ref: "#/components/schemas/Slug"
+        displayOrder:
+          type: integer
+          minimum: 0
+          default: 0
+        isActive:
+          type: boolean
+          default: true
+
+    CategoryUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        slug:
+          $ref: "#/components/schemas/Slug"
+        displayOrder:
+          type: integer
+          minimum: 0
+        isActive:
+          type: boolean
+
+    AdminCategory:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, displayOrder, isActive, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        slug:
+          $ref: "#/components/schemas/Slug"
+        displayOrder:
+          type: integer
+          minimum: 0
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AdminOption:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - optionGroupId
+        - name
+        - priceDeltaCents
+        - isDefault
+        - isAvailable
+        - isActive
+        - displayOrder
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        optionGroupId:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        priceDeltaCents:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        isDefault:
+          type: boolean
+        isAvailable:
+          type: boolean
+        isActive:
+          type: boolean
+        displayOrder:
+          type: integer
+          minimum: 0
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    OptionCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        priceDeltaCents:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 0
+        isDefault:
+          type: boolean
+          default: false
+        isAvailable:
+          type: boolean
+          default: true
+        displayOrder:
+          type: integer
+          minimum: 0
+          default: 0
+
+    OptionUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        priceDeltaCents:
+          type: integer
+          minimum: 0
+          maximum: 100000
+        isDefault:
+          type: boolean
+        isAvailable:
+          type: boolean
+        isActive:
+          type: boolean
+        displayOrder:
+          type: integer
+          minimum: 0
+
+    AdminOptionGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - productId
+        - name
+        - selectionType
+        - isRequired
+        - minSelections
+        - maxSelections
+        - displayOrder
+        - isActive
+        - createdAt
+        - updatedAt
+        - options
+      properties:
+        id:
+          type: string
+        productId:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        selectionType:
+          $ref: "#/components/schemas/SelectionType"
+        isRequired:
+          type: boolean
+        minSelections:
+          type: integer
+          minimum: 0
+          maximum: 10
+        maxSelections:
+          type: integer
+          minimum: 1
+          maximum: 10
+        displayOrder:
+          type: integer
+          minimum: 0
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminOption"
+
+    OptionGroupCreate:
+      type: object
+      additionalProperties: false
+      required: [name, selectionType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        selectionType:
+          $ref: "#/components/schemas/SelectionType"
+        isRequired:
+          type: boolean
+          default: false
+        minSelections:
+          type: integer
+          minimum: 0
+          maximum: 10
+        maxSelections:
+          type: integer
+          minimum: 1
+          maximum: 10
+        displayOrder:
+          type: integer
+          minimum: 0
+          default: 0
+        isActive:
+          type: boolean
+          default: true
+        options:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/OptionCreate"
+
+    OptionGroupUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        selectionType:
+          $ref: "#/components/schemas/SelectionType"
+        isRequired:
+          type: boolean
+        minSelections:
+          type: integer
+          minimum: 0
+          maximum: 10
+        maxSelections:
+          type: integer
+          minimum: 1
+          maximum: 10
+        displayOrder:
+          type: integer
+          minimum: 0
+        isActive:
+          type: boolean
+
+    AdminProduct:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - categoryId
+        - name
+        - slug
+        - description
+        - basePriceCents
+        - imageUrl
+        - displayOrder
+        - isAvailable
+        - isActive
+        - createdAt
+        - updatedAt
+        - optionGroups
+      properties:
+        id:
+          type: string
+        categoryId:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        slug:
+          $ref: "#/components/schemas/Slug"
+        description:
+          type: [string, "null"]
+          maxLength: 300
+        basePriceCents:
+          type: integer
+          minimum: 100
+          maximum: 1000000
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: "^https?://"
+        displayOrder:
+          type: integer
+          minimum: 0
+        isAvailable:
+          type: boolean
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        optionGroups:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminOptionGroup"
+
+    ProductCreate:
+      type: object
+      additionalProperties: false
+      required: [categoryId, name, slug, basePriceCents]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        slug:
+          $ref: "#/components/schemas/Slug"
+        description:
+          type: [string, "null"]
+          maxLength: 300
+        basePriceCents:
+          type: integer
+          minimum: 100
+          maximum: 1000000
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: "^https?://"
+        displayOrder:
+          type: integer
+          minimum: 0
+          default: 0
+        isAvailable:
+          type: boolean
+          default: true
+        isActive:
+          type: boolean
+          default: true
+        optionGroups:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/OptionGroupCreate"
+
+    ProductUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        slug:
+          $ref: "#/components/schemas/Slug"
+        description:
+          type: [string, "null"]
+          maxLength: 300
+        basePriceCents:
+          type: integer
+          minimum: 100
+          maximum: 1000000
+        imageUrl:
+          type: [string, "null"]
+          maxLength: 500
+          pattern: "^https?://"
+        displayOrder:
+          type: integer
+          minimum: 0
+        isAvailable:
+          type: boolean
+        isActive:
+          type: boolean
+
+    AdminCategoryWithProducts:
+      type: object
+      additionalProperties: false
+      required: [id, name, slug, displayOrder, isActive, createdAt, updatedAt, products]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        slug:
+          $ref: "#/components/schemas/Slug"
+        displayOrder:
+          type: integer
+          minimum: 0
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminProduct"
+
+    AdminMenuResponse:
+      type: object
+      additionalProperties: false
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminCategoryWithProducts"
+
+    StoreSettingsAdmin:
+      type: object
+      additionalProperties: false
+      required:
+        - storeName
+        - address
+        - whatsappNumber
+        - acceptingOrders
+        - deliveryEnabled
+        - deliveryEnabledAt
+        - deliveryWarnings
+        - isOpenNow
+        - orderingAvailable
+        - paymentQrImageUrl
+        - paymentQrUpdatedAt
+        - creatorName
+        - creatorBio
+        - updatedAt
+        - updatedByAuthUserId
+      properties:
+        storeName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        address:
+          type: string
+          const: "Renato Prada 20, entre Eduardo Pérez y G. Pacheco"
+        whatsappNumber:
+          type: string
+          pattern: "^\\+591\\d{7,8}$"
+        acceptingOrders:
+          type: boolean
+        deliveryEnabled:
+          type: boolean
+        deliveryEnabledAt:
+          type: [string, "null"]
+          format: date-time
+        deliveryWarnings:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/DeliveryWarning"
+        isOpenNow:
+          type: boolean
+        orderingAvailable:
+          type: boolean
+        paymentQrImageUrl:
+          type: [string, "null"]
+          maxLength: 500
+          format: uri
+        paymentQrUpdatedAt:
+          type: [string, "null"]
+          format: date-time
+        creatorName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        creatorBio:
+          type: string
+          minLength: 1
+          maxLength: 600
+        updatedAt:
+          type: string
+          format: date-time
+        updatedByAuthUserId:
+          type: [string, "null"]
+
+    StoreSettingsUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        storeName:
+          type: string
+          minLength: 1
+          maxLength: 60
+        whatsappNumber:
+          type: string
+          minLength: 7
+          maxLength: 18
+          pattern: "^[0-9+\\s-]+$"
+          description: Bolivian number input; normalized to +591 + 7–8 national digits.
+        acceptingOrders:
+          type: boolean
+        deliveryEnabled:
+          type: boolean
+        creatorName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        creatorBio:
+          type: string
+          minLength: 1
+          maxLength: 600
+
+    PaymentQrResponse:
+      type: object
+      additionalProperties: false
+      required: [paymentQrImageUrl, paymentQrUpdatedAt]
+      properties:
+        paymentQrImageUrl:
+          type: string
+          format: uri
+          maxLength: 500
+        paymentQrUpdatedAt:
+          type: string
+          format: date-time
+
+    Slug:
+      type: string
+      minLength: 1
+      maxLength: 80
+      pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+
+    OrderNumber:
+      type: string
+      pattern: "^N-\\d{8}-\\d{3,}$"
+
+    TrackingToken:
+      type: string
+      pattern: "^[A-Za-z0-9_-]{32}$"

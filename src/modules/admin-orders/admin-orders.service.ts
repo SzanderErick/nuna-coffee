@@ -1,0 +1,225 @@
+import { AppError } from '@/lib/domain/errors';
+import { validateOrderTransition, validatePaymentStatusChange, ACTIVE_ORDER_STATUSES } from '@/lib/domain/state-machine';
+import { getBusinessDateIso } from '@/lib/domain/time';
+import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { createProofSignedUrl } from '@/lib/supabase/storage';
+import type {
+  OrderItemOptionRow,
+  OrderItemRow,
+  OrderRow,
+  OrderStatus,
+  OrderStatusEventRow,
+} from '@/lib/supabase/types';
+import { toOrderItemSnapshots } from '@/modules/ordering/order.mappers';
+import type { AdminUser } from '@/lib/api/auth';
+import {
+  fetchOrderChildren,
+  fetchOrderItemsAndOptions,
+} from '@/modules/ordering/orders.repository';
+import type {
+  AdminOrderDetail,
+  AdminOrderListResponse,
+  AdminOrderStatusEvent,
+  AdminOrderSummary,
+} from './admin-orders.types';
+import type { AdminOrderListQuery } from './admin-orders.schemas';
+
+const HISTORY_STATUSES: OrderStatus[] = ['COMPLETED', 'CANCELLED'];
+const PROOF_URL_TTL_SECONDS = 600;
+
+function mapSummary(
+  order: OrderRow,
+  items: OrderItemRow[],
+  optionsByItem: Map<string, OrderItemOptionRow[]>,
+): AdminOrderSummary {
+  return {
+    id: order.id,
+    orderNumber: order.order_number,
+    status: order.status,
+    paymentMethod: order.payment_method,
+    paymentStatus: order.payment_status,
+    fulfillmentType: order.fulfillment_type,
+    pickupTime: order.pickup_time,
+    deliveryReference: order.delivery_reference,
+    notes: order.notes,
+    customerName: order.customer_name,
+    customerPhone: order.customer_phone,
+    currency: 'BOB',
+    subtotalCents: order.subtotal_cents,
+    totalCents: order.total_cents,
+    hasPaymentProof: Boolean(order.payment_proof_path),
+    createdAt: order.created_at,
+    updatedAt: order.updated_at,
+    statusUpdatedAt: order.status_updated_at,
+    items: toOrderItemSnapshots(items, optionsByItem),
+  };
+}
+
+function mapEvents(events: OrderStatusEventRow[]): AdminOrderStatusEvent[] {
+  return events.map((event) => ({
+    id: event.id,
+    fromStatus: event.from_status,
+    toStatus: event.to_status,
+    reason: event.reason,
+    changedByAuthUserId: event.changed_by_auth_user_id,
+    changedByEmail: event.changed_by_email,
+    createdAt: event.created_at,
+  }));
+}
+
+export async function listAdminOrders(query: AdminOrderListQuery): Promise<AdminOrderListResponse> {
+  const supabase = getSupabaseAdmin();
+  const today = getBusinessDateIso(new Date());
+  const isHistory = query.view === 'history';
+  const effectiveDate = isHistory ? (query.date ?? today) : today;
+
+  let statuses: OrderStatus[];
+  if (query.status) {
+    statuses = [query.status];
+  } else {
+    statuses = isHistory ? HISTORY_STATUSES : ACTIVE_ORDER_STATUSES;
+  }
+
+  const { data, error } = await supabase.from('orders').select('*').in('status', statuses);
+  if (error) throw new AppError('INTERNAL_ERROR');
+  let orders = (data ?? []) as OrderRow[];
+
+  orders.sort((a, b) => {
+    if (isHistory) {
+      const byUpdated = new Date(b.status_updated_at).getTime() - new Date(a.status_updated_at).getTime();
+      if (byUpdated !== 0) return byUpdated;
+      return b.order_number.localeCompare(a.order_number);
+    }
+    const byCreated = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+    if (byCreated !== 0) return byCreated;
+    return a.order_number.localeCompare(b.order_number);
+  });
+
+  if (isHistory) {
+    orders = orders.filter(
+      (order) => getBusinessDateIso(new Date(order.status_updated_at)) === effectiveDate,
+    );
+  }
+
+  const total = orders.length;
+  const page = orders.slice(query.offset, query.offset + query.limit);
+  let items: OrderItemRow[] = [];
+  let optionsByItem = new Map<string, OrderItemOptionRow[]>();
+  if (page.length > 0) {
+    try {
+      const children = await fetchOrderItemsAndOptions(page.map((order) => order.id));
+      items = children.items;
+      optionsByItem = children.optionsByItem;
+    } catch {
+      throw new AppError('INTERNAL_ERROR');
+    }
+  }
+  const itemsByOrder = new Map<string, OrderItemRow[]>();
+  for (const item of items) {
+    const list = itemsByOrder.get(item.order_id) ?? [];
+    list.push(item);
+    itemsByOrder.set(item.order_id, list);
+  }
+
+  return {
+    orders: page.map((order) => mapSummary(order, itemsByOrder.get(order.id) ?? [], optionsByItem)),
+    total,
+    limit: query.limit,
+    offset: query.offset,
+    businessDate: effectiveDate,
+  };
+}
+
+async function fetchOrderRow(orderId: string): Promise<OrderRow> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle();
+  if (error) {
+    if (error.code === '22P02') throw new AppError('ORDER_NOT_FOUND');
+    throw new AppError('INTERNAL_ERROR');
+  }
+  if (!data) throw new AppError('ORDER_NOT_FOUND');
+  return data as OrderRow;
+}
+
+export async function getAdminOrder(orderId: string): Promise<AdminOrderDetail> {
+  if (!/^[0-9a-fA-F-]{36}$/.test(orderId)) {
+    throw new AppError('ORDER_NOT_FOUND');
+  }
+  const order = await fetchOrderRow(orderId);
+  let children;
+  try {
+    children = await fetchOrderChildren(order.id);
+  } catch {
+    throw new AppError('INTERNAL_ERROR');
+  }
+  const paymentProofUrl = order.payment_proof_path
+    ? await createProofSignedUrl(order.payment_proof_path, PROOF_URL_TTL_SECONDS)
+    : null;
+  return {
+    ...mapSummary(order, children.items, children.optionsByItem),
+    paymentProofUrl,
+    paymentProofMimeType: order.payment_proof_mime_type,
+    paymentProofSizeBytes: order.payment_proof_size_bytes,
+    paymentProofUploadedAt: order.payment_proof_uploaded_at,
+    statusEvents: mapEvents(children.events),
+  };
+}
+
+export async function updateAdminOrderStatus(
+  admin: AdminUser,
+  orderId: string,
+  toStatus: 'PREPARING' | 'READY' | 'COMPLETED' | 'CANCELLED',
+  rawReason: string | null | undefined,
+): Promise<{ fromStatus: OrderStatus; order: AdminOrderDetail }> {
+  const order = await fetchOrderRow(orderId);
+  const validated = validateOrderTransition(order.status, toStatus, rawReason);
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.rpc('transition_order', {
+    p_order_id: orderId,
+    p_to_status: toStatus,
+    p_reason: validated.reason,
+    p_admin_id: admin.id,
+    p_admin_email: admin.email,
+  });
+  if (error) {
+    throw new AppError('INTERNAL_ERROR');
+  }
+  const result = (typeof data === 'string' ? JSON.parse(data) : data) as {
+    status?: string;
+    currentStatus?: OrderStatus;
+  };
+  if (result?.status === 'not_found') throw new AppError('ORDER_NOT_FOUND');
+  if (result?.status === 'invalid_transition') {
+    throw new AppError('INVALID_TRANSITION', undefined, {
+      details: { currentStatus: result.currentStatus, requestedStatus: toStatus },
+    });
+  }
+  if (result?.status === 'validation_error') {
+    throw new AppError('VALIDATION_ERROR', undefined, {
+      fieldErrors: { reason: ['Motivo de cancelación inválido.'] },
+    });
+  }
+  if (result?.status !== 'ok') throw new AppError('INTERNAL_ERROR');
+  const updated = await getAdminOrder(orderId);
+  return { fromStatus: order.status, order: updated };
+}
+
+export async function updateAdminOrderPayment(
+  admin: AdminUser,
+  orderId: string,
+  nextPaymentStatus: 'PAID' | 'UNPAID',
+): Promise<{ previousPaymentStatus: string; order: AdminOrderDetail }> {
+  const order = await fetchOrderRow(orderId);
+  const needsUpdate = validatePaymentStatusChange(order.status, order.payment_status, nextPaymentStatus);
+  if (needsUpdate) {
+    const supabase = getSupabaseAdmin();
+    const { error } = await supabase
+      .from('orders')
+      .update({ payment_status: nextPaymentStatus, updated_at: new Date().toISOString() })
+      .eq('id', orderId);
+    if (error) throw new AppError('INTERNAL_ERROR');
+  }
+  const updated = await getAdminOrder(orderId);
+  void admin;
+  return { previousPaymentStatus: order.payment_status, order: updated };
+}
