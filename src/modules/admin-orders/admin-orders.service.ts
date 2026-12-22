@@ -3,6 +3,7 @@ import {
   validateOrderTransition,
   validatePaymentStatusChange,
   assertOrderHistoryDeletable,
+  isOrderHistoryDeletable,
   ACTIVE_ORDER_STATUSES,
 } from '@/lib/domain/state-machine';
 import { getBusinessDateIso } from '@/lib/domain/time';
@@ -254,9 +255,10 @@ async function deletePaymentProofBestEffort(orderId: string, proofPath: string):
 }
 
 /**
- * Permanently deletes a single order from history only when it is COMPLETED
- * and PAID. Removes its private payment proof first (best-effort) and relies on
- * ON DELETE CASCADE for order_items/order_item_options/order_status_events.
+ * Permanently deletes a single order from history only when it is COMPLETED +
+ * PAID or CANCELLED (active states are always rejected). Removes its private
+ * payment proof first (best-effort) and relies on ON DELETE CASCADE for
+ * order_items/order_item_options/order_status_events.
  */
 export async function deleteCompletedPaidOrder(orderId: string): Promise<DeletedOrderResponse> {
   const order = await fetchOrderRow(orderId);
@@ -271,26 +273,34 @@ export async function deleteCompletedPaidOrder(orderId: string): Promise<Deleted
 }
 
 /**
- * Bulk deletes all COMPLETED + PAID history orders and their private payment
- * proofs. Other orders (active or not paid) are untouched.
+ * Bulk deletes all eligible history orders: COMPLETED + PAID or CANCELLED.
+ * Active orders (RECEIVED/PREPARING/READY) and COMPLETED orders that are not
+ * PAID stay untouched. Payment proofs are removed best-effort before deletion.
  */
 export async function cleanupCompletedPaidOrders(): Promise<CleanupHistoryResponse> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from('orders')
-    .select('id, payment_proof_path')
-    .eq('status', 'COMPLETED')
-    .eq('payment_status', 'PAID');
+    .select('id, status, payment_status, payment_proof_path')
+    .in('status', ['COMPLETED', 'CANCELLED']);
   if (error) throw new AppError('INTERNAL_ERROR');
-  const rows = (data ?? []) as Array<{ id: string; payment_proof_path: string | null }>;
-  if (rows.length === 0) return { deletedCount: 0 };
+  const rows = (data ?? []) as Array<{
+    id: string;
+    status: 'COMPLETED' | 'CANCELLED';
+    payment_status: 'UNPAID' | 'PAYMENT_SUBMITTED' | 'PAID';
+    payment_proof_path: string | null;
+  }>;
+  const eligible = rows.filter((row) =>
+    isOrderHistoryDeletable(row.status, row.payment_status),
+  );
+  if (eligible.length === 0) return { deletedCount: 0 };
 
-  for (const row of rows) {
+  for (const row of eligible) {
     if (row.payment_proof_path) {
       await deletePaymentProofBestEffort(row.id, row.payment_proof_path);
     }
   }
-  const ids = rows.map((row) => row.id);
+  const ids = eligible.map((row) => row.id);
   const { error: deleteError } = await supabase.from('orders').delete().in('id', ids);
   if (deleteError) throw new AppError('INTERNAL_ERROR');
   return { deletedCount: ids.length };

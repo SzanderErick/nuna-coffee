@@ -87,13 +87,13 @@ describe('order history deletion UI', () => {
 
     rerender(
       <OrderCard
-        order={{ ...baseOrder, status: 'CANCELLED', paymentStatus: 'PAID' }}
+        order={{ ...baseOrder, status: 'CANCELLED', paymentStatus: 'UNPAID' }}
         isPending={false}
         onDeleteHistory={onDeleteHistory}
         {...noopHandlers}
       />,
     );
-    expect(screen.queryByRole('button', { name: /Eliminar del historial/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Eliminar del historial/i })).toBeInTheDocument();
   });
 
   it('shows a red confirmation dialog for single order deletion', async () => {
@@ -138,7 +138,7 @@ describe('order history deletion UI', () => {
         mode="all"
         orderNumber={null}
         pending={false}
-        error="Solo se pueden eliminar pedidos del historial que ya estén completados y pagados."
+        error="Solo se pueden eliminar pedidos del historial que estén completados y pagados o cancelados."
         onClose={vi.fn()}
         onConfirm={vi.fn()}
       />,
@@ -150,7 +150,7 @@ describe('order history deletion UI', () => {
       }),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      'Solo se pueden eliminar pedidos del historial que ya estén completados y pagados.',
+      'Solo se pueden eliminar pedidos del historial que estén completados y pagados o cancelados.',
     );
   });
 });

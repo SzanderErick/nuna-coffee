@@ -451,7 +451,7 @@ paths:
         "404":
           $ref: "#/components/responses/OrderNotFound"
         "409":
-          description: Order is not COMPLETED + PAID
+          description: Order is active (or COMPLETED and not PAID) and cannot be deleted
           content:
             application/json:
               schema:
@@ -459,7 +459,7 @@ paths:
               example:
                 error:
                   code: ORDER_NOT_DELETABLE
-                  message: Solo se pueden eliminar pedidos del historial que ya estén completados y pagados.
+                  message: Solo se pueden eliminar pedidos del historial que estén completados y pagados o cancelados.
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -1140,9 +1140,10 @@ paths:
       operationId: cleanupAdminOrderHistory
       summary: Delete all completed and paid orders from history (Admin)
       description: |
-        Bulk deletes all orders with `status = COMPLETED` and `payment_status = PAID`, removing
-        their private payment proofs from `payment-proofs` best-effort. Active or non-paid orders
-        are untouched.
+        Bulk deletes all eligible history orders: `status = CANCELLED` or (`status = COMPLETED`
+        and `payment_status = PAID`), removing their private payment proofs from `payment-proofs`
+        best-effort. Active orders (RECEIVED/PREPARING/READY) and non-paid COMPLETED orders are
+        untouched. Returns `{ deletedCount }` (0 when there is nothing to clean).
       security:
         - adminSession: []
       responses:

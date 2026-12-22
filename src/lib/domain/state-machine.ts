@@ -70,12 +70,22 @@ export function validatePaymentStatusChange(
   return currentPaymentStatus !== nextPaymentStatus;
 }
 
-/** Only completed AND paid history orders may be permanently deleted. */
+/**
+ * Deletable history orders: COMPLETED + PAID, or any CANCELLED order.
+ * Active orders (RECEIVED, PREPARING, READY) are always protected.
+ */
+export function isOrderHistoryDeletable(
+  orderStatus: OrderStatus,
+  paymentStatus: PaymentStatus,
+): boolean {
+  return orderStatus === 'CANCELLED' || (orderStatus === 'COMPLETED' && paymentStatus === 'PAID');
+}
+
 export function assertOrderHistoryDeletable(
   orderStatus: OrderStatus,
   paymentStatus: PaymentStatus,
 ): void {
-  if (orderStatus !== 'COMPLETED' || paymentStatus !== 'PAID') {
+  if (!isOrderHistoryDeletable(orderStatus, paymentStatus)) {
     throw new AppError('ORDER_NOT_DELETABLE');
   }
 }

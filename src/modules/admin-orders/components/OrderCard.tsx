@@ -37,7 +37,9 @@ export function OrderCard({
   );
   const isNew = order.status === 'RECEIVED';
   const isDeletableHistory =
-    order.status === 'COMPLETED' && order.paymentStatus === 'PAID' && Boolean(onDeleteHistory);
+    (order.status === 'CANCELLED' ||
+      (order.status === 'COMPLETED' && order.paymentStatus === 'PAID')) &&
+    Boolean(onDeleteHistory);
 
   return (
     <article

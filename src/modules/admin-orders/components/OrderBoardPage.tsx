@@ -83,8 +83,8 @@ export function OrderBoardPage() {
       setCleanupOpen(false);
       showHistoryNotice(
         result.deletedCount > 0
-          ? `Historial completado vaciado: ${result.deletedCount} pedido(s) eliminado(s).`
-          : 'No hay pedidos completados y pagados para eliminar.',
+          ? `Historial limpiado: ${result.deletedCount} pedido(s) eliminado(s).`
+          : 'No hay pedidos completados/pagados ni cancelados para limpiar.',
       );
     } catch (error) {
       setCleanupError(adminErrorMessage(error));

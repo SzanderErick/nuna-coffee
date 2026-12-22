@@ -8,7 +8,7 @@ export function adminErrorMessage(error: unknown): string {
       case 'ORDER_CANCELLED':
         return 'No se puede cambiar el pago de un pedido cancelado.';
       case 'ORDER_NOT_DELETABLE':
-        return 'Solo se pueden eliminar pedidos del historial que ya estén completados y pagados.';
+        return 'Solo se pueden eliminar pedidos del historial que estén completados y pagados o cancelados.';
       case 'UNAUTHENTICATED':
         return 'Tu sesión expiró. Inicia sesión nuevamente.';
       case 'FORBIDDEN':

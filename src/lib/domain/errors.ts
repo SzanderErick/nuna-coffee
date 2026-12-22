@@ -94,7 +94,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   INVALID_TRANSITION: 'El pedido ya fue actualizado por otra persona.',
   ORDER_CANCELLED: 'No se puede cambiar el pago de un pedido cancelado.',
   ORDER_NOT_DELETABLE:
-    'Solo se pueden eliminar pedidos del historial que ya estén completados y pagados.',
+    'Solo se pueden eliminar pedidos del historial que estén completados y pagados o cancelados.',
   SLUG_CONFLICT: 'Ya existe un elemento con ese slug.',
   CATEGORY_HAS_PRODUCTS:
     'No se puede eliminar la categoría porque tiene productos asociados. Elimínalos o muévelos primero.',

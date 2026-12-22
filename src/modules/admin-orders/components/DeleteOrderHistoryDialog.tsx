@@ -28,7 +28,7 @@ export function DeleteOrderHistoryDialog({
     ? '¿Estás seguro de eliminar todo el historial completado?'
     : '¿Estás seguro de eliminar este pedido del historial?';
   const message = isAll
-    ? 'Se borrarán todos los pedidos completados y pagados junto con sus comprobantes de pago para liberar espacio. Esta acción no se puede deshacer.'
+    ? 'Se borrarán todos los pedidos completados y pagados y los pedidos cancelados junto con sus comprobantes de pago para liberar espacio. Esta acción no se puede deshacer.'
     : 'Se borrarán el pedido y su comprobante de pago para liberar espacio. Esta acción no se puede deshacer.';
 
   return (

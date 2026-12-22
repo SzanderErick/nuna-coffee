@@ -167,7 +167,7 @@ Supabase tokens, webhook URL, or other users' personal data.
 | 409 | `PRICE_CHANGED` | Client expected price/total differs from current server calculation |
 | 409 | `INVALID_TRANSITION` | Disallowed/duplicate/skip order status transition |
 | 409 | `ORDER_CANCELLED` | Payment change attempted on cancelled order |
-| 409 | `ORDER_NOT_DELETABLE` | History delete attempted for an order that is not `COMPLETED` + `PAID` |
+| 409 | `ORDER_NOT_DELETABLE` | History delete attempted for an active order, or a `COMPLETED` order that is not `PAID` |
 | 409 | `SLUG_CONFLICT` | Category/product slug already exists |
 | 409 | `CATEGORY_HAS_PRODUCTS` | Category cannot be deleted because it still has associated products |
 | 422 | `VALIDATION_ERROR` | Zod/schema/field validation failure (`fieldErrors`) |
