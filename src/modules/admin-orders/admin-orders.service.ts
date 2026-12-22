@@ -295,3 +295,31 @@ export async function cleanupCompletedPaidOrders(): Promise<CleanupHistoryRespon
   if (deleteError) throw new AppError('INTERNAL_ERROR');
   return { deletedCount: ids.length };
 }
+
+/**
+ * Admin confirms/edits the estimated pickup time for a PICKUP order.
+ */
+export async function updateAdminOrderPickupTime(
+  orderId: string,
+  pickupTime: string,
+): Promise<AdminOrderDetail> {
+  const order = await fetchOrderRow(orderId);
+  if (order.fulfillment_type !== 'PICKUP') {
+    throw new AppError('VALIDATION_ERROR', 'Solo los pedidos de recojo tienen hora de recojo.', {
+      fieldErrors: { pickupTime: ['Solo los pedidos de recojo tienen hora de recojo.'] },
+    });
+  }
+  const trimmed = pickupTime.trim();
+  if (trimmed.length < 1 || trimmed.length > 40) {
+    throw new AppError('VALIDATION_ERROR', undefined, {
+      fieldErrors: { pickupTime: ['Ingresa una hora estimada de recojo (1 a 40 caracteres).'] },
+    });
+  }
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase
+    .from('orders')
+    .update({ pickup_time: trimmed, updated_at: new Date().toISOString() })
+    .eq('id', orderId);
+  if (error) throw new AppError('INTERNAL_ERROR');
+  return getAdminOrder(orderId);
+}

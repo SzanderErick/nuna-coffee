@@ -2,7 +2,7 @@
 
 import { Clock, MapPin, MessageCircle, Truck } from 'lucide-react';
 import { COPY } from '@/lib/copy/es-BO';
-import { toWhatsAppDigits } from '@/lib/domain/normalizers';
+import { buildStoreContactWhatsAppUrl } from '@/lib/domain/whatsapp';
 import { StoreHeader } from '@/modules/catalog/components/StoreHeader';
 import { useStoreStatus } from '@/modules/catalog/catalog.hooks';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -72,7 +72,7 @@ export function AboutPage() {
                     <dt className="font-semibold">{COPY.about.whatsappLabel}</dt>
                     <dd>
                       <a
-                        href={`https://wa.me/${toWhatsAppDigits(store.whatsappNumber)}`}
+                        href={buildStoreContactWhatsAppUrl(store.whatsappNumber)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-medium text-[var(--nuna-caramel-dark)] underline underline-offset-2"

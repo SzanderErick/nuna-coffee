@@ -10,6 +10,7 @@ import { toWhatsAppDigits } from '@/lib/domain/normalizers';
 import { useNow } from '@/lib/hooks/useNow';
 import type { AdminOrderSummary } from '../admin-orders.types';
 import { PaymentToggle } from './PaymentToggle';
+import { PickupTimeControl } from './PickupTimeControl';
 import { StatusActions } from './StatusActions';
 
 export function OrderCard({
@@ -19,6 +20,7 @@ export function OrderCard({
   onCancelRequest,
   onTogglePayment,
   onDeleteHistory,
+  onUpdatePickupTime,
 }: {
   order: AdminOrderSummary;
   isPending: boolean;
@@ -26,6 +28,7 @@ export function OrderCard({
   onCancelRequest: (order: AdminOrderSummary) => void;
   onTogglePayment: (order: AdminOrderSummary, next: 'PAID' | 'UNPAID') => void;
   onDeleteHistory?: (order: AdminOrderSummary) => void;
+  onUpdatePickupTime?: (order: AdminOrderSummary, pickupTime: string) => Promise<string | null>;
 }) {
   const now = useNow(30_000);
   const elapsedMinutes = Math.max(
@@ -94,6 +97,14 @@ export function OrderCard({
           </p>
         </div>
       </div>
+
+      <PickupTimeControl
+        fulfillmentType={order.fulfillmentType}
+        pickupTime={order.pickupTime}
+        onSave={
+          onUpdatePickupTime ? (value) => onUpdatePickupTime(order, value) : undefined
+        }
+      />
 
       {order.notes ? (
         <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">

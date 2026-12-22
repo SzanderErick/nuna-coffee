@@ -1,12 +1,12 @@
 import { Clock, MapPin, MessageCircle, Truck, Store } from 'lucide-react';
 import Link from 'next/link';
 import { COPY } from '@/lib/copy/es-BO';
-import { toWhatsAppDigits } from '@/lib/domain/normalizers';
+import { buildStoreContactWhatsAppUrl } from '@/lib/domain/whatsapp';
 import { Badge } from '@/components/ui/Badge';
 import type { PublicStoreStatus } from '../catalog.types';
 
 export function StoreStatusBanner({ store }: { store: PublicStoreStatus }) {
-  const whatsappDigits = toWhatsAppDigits(store.whatsappNumber);
+  const contactUrl = buildStoreContactWhatsAppUrl(store.whatsappNumber);
   const open = store.isOpenNow;
   return (
     <section aria-label="Información de la tienda" className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5">
@@ -44,7 +44,7 @@ export function StoreStatusBanner({ store }: { store: PublicStoreStatus }) {
             <dd>
               <a
                 className="font-medium text-[var(--nuna-caramel-dark)] underline underline-offset-2"
-                href={`https://wa.me/${whatsappDigits}`}
+                href={contactUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >

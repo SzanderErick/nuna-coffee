@@ -97,10 +97,12 @@ describe('TrackingPage', () => {
     const href = whatsapp.getAttribute('href') ?? '';
     expect(href.startsWith('https://wa.me/59171234567?text=')).toBe(true);
     const decoded = decodeURIComponent(href.split('?text=')[1] ?? '');
-    expect(decoded).toContain('Hola, soy Ana Quispe.');
-    expect(decoded).toContain('Hice el pedido N-20261222-001');
-    expect(decoded).toContain('1 × Latte (Grande)');
-    expect(decoded).toContain('por un total de 29.00 Bs.');
+    expect(decoded).toContain('Hola Nuna Coffee, soy Ana Quispe.');
+    expect(decoded).toContain('Acabo de realizar el pedido N-20261222-001 por Bs 29.00.');
+    expect(decoded).toContain('Pasaré a recogerlo al local (hora por confirmar por el local).');
+    expect(decoded).toContain('Pago: Pago por QR (Comprobante enviado).');
+    expect(decoded).toContain('Seguimiento:');
+    expect(decoded).toContain('/order/abcdefghijklmnopqrstuvwxyzABCDEF');
     expect(
       screen.getByText(
         'Usa este botón solo si tienes alguna consulta o inconveniente; todo el estado de tu pedido se actualiza aquí en vivo.',

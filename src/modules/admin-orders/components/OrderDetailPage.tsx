@@ -13,10 +13,16 @@ import { COPY } from '@/lib/copy/es-BO';
 import { formatBs } from '@/lib/domain/money';
 import { toWhatsAppDigits } from '@/lib/domain/normalizers';
 import { formatLocalDateTime } from '@/lib/domain/time';
-import { useAdminOrder, useUpdateAdminOrderPayment, useUpdateAdminOrderStatus } from '../admin-orders.hooks';
+import {
+  useAdminOrder,
+  useUpdateAdminOrderPayment,
+  useUpdateAdminOrderPickupTime,
+  useUpdateAdminOrderStatus,
+} from '../admin-orders.hooks';
 import { adminErrorMessage } from '../error-message';
 import { CancelOrderDialog } from './CancelOrderDialog';
 import { PaymentToggle } from './PaymentToggle';
+import { PickupTimeControl } from './PickupTimeControl';
 import { ProofViewer } from './ProofViewer';
 import { StatusActions } from './StatusActions';
 
@@ -24,6 +30,7 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
   const query = useAdminOrder(orderId);
   const statusMutation = useUpdateAdminOrderStatus();
   const paymentMutation = useUpdateAdminOrderPayment();
+  const pickupTimeMutation = useUpdateAdminOrderPickupTime();
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -60,6 +67,16 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
       await paymentMutation.mutateAsync({ orderId: order.id, paymentStatus: next });
     } catch (error) {
       setActionError(adminErrorMessage(error));
+    }
+  };
+
+  const handleUpdatePickupTime = async (pickupTime: string): Promise<string | null> => {
+    if (!order) return 'No se pudo actualizar la hora de recojo.';
+    try {
+      await pickupTimeMutation.mutateAsync({ orderId: order.id, pickupTime });
+      return null;
+    } catch (error) {
+      return adminErrorMessage(error);
     }
   };
 
@@ -136,12 +153,15 @@ export function OrderDetailPage({ orderId }: { orderId: string }) {
               </a>
               <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 <Badge tone="info">{COPY.statuses.fulfillment[order.fulfillmentType]}</Badge>
-                {order.fulfillmentType === 'PICKUP' ? (
-                  <span>{COPY.checkout.pickupTime}: {order.pickupTime}</span>
-                ) : (
+                {order.fulfillmentType === 'DELIVERY' ? (
                   <span>{COPY.checkout.deliveryReference}: {order.deliveryReference}</span>
-                )}
+                ) : null}
               </p>
+              <PickupTimeControl
+                fulfillmentType={order.fulfillmentType}
+                pickupTime={order.pickupTime}
+                onSave={handleUpdatePickupTime}
+              />
               {order.notes ? (
                 <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
                   <span className="font-bold">Nota del pedido:</span> {order.notes}

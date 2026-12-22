@@ -17,7 +17,7 @@ describe('WhatsApp handoff', () => {
     expect(message).toContain('N-20261222-001');
     expect(message).toContain('Bs 33.00');
     expect(message).toContain('Lo recogeré a las 10:30.');
-    expect(message).toContain('Pago por QR - comprobante enviado (Comprobante enviado).');
+    expect(message).toContain('Pago por QR (Comprobante enviado).');
     expect(message).toContain('Seguimiento: https://nuna.example/order/abc');
   });
 

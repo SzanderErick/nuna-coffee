@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { GET as listOrdersGet } from '@/app/api/admin/orders/route';
 import { PATCH as statusPatch } from '@/app/api/admin/orders/[orderId]/status/route';
 import { PATCH as paymentPatch } from '@/app/api/admin/orders/[orderId]/payment/route';
+import { PATCH as pickupTimePatch } from '@/app/api/admin/orders/[orderId]/pickup-time/route';
 import { resetRateLimits } from '@/lib/api/rate-limit';
 import {
   adminOrderListQuerySchema,
   orderPaymentUpdateSchema,
+  orderPickupTimeUpdateSchema,
   orderStatusUpdateSchema,
 } from '@/modules/admin-orders/admin-orders.schemas';
 import { getAdminOrder } from '@/modules/admin-orders/admin-orders.service';
@@ -43,6 +45,16 @@ describe('admin orders API guards and schemas', () => {
       { params: Promise.resolve({ orderId: '88888888-8888-4888-8888-888888888888' }) },
     );
     expect(paymentResponse.status).toBe(401);
+
+    const pickupResponse = await pickupTimePatch(
+      new Request('http://localhost:3000/api/admin/orders/88888888-8888-4888-8888-888888888888/pickup-time', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pickupTime: '18:30' }),
+      }),
+      { params: Promise.resolve({ orderId: '88888888-8888-4888-8888-888888888888' }) },
+    );
+    expect(pickupResponse.status).toBe(401);
   });
 
   it('returns 404 ORDER_NOT_FOUND for malformed order ids without touching Supabase', async () => {
@@ -67,5 +79,9 @@ describe('admin orders API guards and schemas', () => {
     expect(orderStatusUpdateSchema.safeParse({ toStatus: 'PREPARING', extra: true }).success).toBe(false);
     expect(orderPaymentUpdateSchema.safeParse({ paymentStatus: 'PAID' }).success).toBe(true);
     expect(orderPaymentUpdateSchema.safeParse({ paymentStatus: 'PAYMENT_SUBMITTED' }).success).toBe(false);
+    expect(orderPickupTimeUpdateSchema.safeParse({ pickupTime: '18:30' }).success).toBe(true);
+    expect(orderPickupTimeUpdateSchema.safeParse({ pickupTime: '  ' }).success).toBe(false);
+    expect(orderPickupTimeUpdateSchema.safeParse({ pickupTime: 'x'.repeat(41) }).success).toBe(false);
+    expect(orderPickupTimeUpdateSchema.safeParse({ pickupTime: '18:30', extra: true }).success).toBe(false);
   });
 });

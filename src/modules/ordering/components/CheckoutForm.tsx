@@ -7,7 +7,11 @@ import Link from 'next/link';
 import { AlertCircle } from 'lucide-react';
 import { COPY } from '@/lib/copy/es-BO';
 import { formatBs } from '@/lib/domain/money';
-import { normalizePhone } from '@/lib/domain/normalizers';
+import {
+  isValidFullName,
+  normalizeFullName,
+  normalizePhone,
+} from '@/lib/domain/normalizers';
 import { ApiError } from '@/lib/api/client';
 import type { PublicStoreStatus } from '@/modules/catalog/catalog.types';
 import type { CartLine } from '@/modules/cart/cart.logic';
@@ -23,7 +27,6 @@ interface CheckoutFormValues {
   customerName: string;
   customerPhone: string;
   fulfillmentType: 'PICKUP' | 'DELIVERY';
-  pickupTime: string;
   deliveryReference: string;
   notes: string;
   paymentMethod: 'CASH_ON_PICKUP' | 'QR';
@@ -33,7 +36,6 @@ const baseSchema = z.object({
   customerName: z.string(),
   customerPhone: z.string(),
   fulfillmentType: z.enum(['PICKUP', 'DELIVERY']),
-  pickupTime: z.string(),
   deliveryReference: z.string(),
   notes: z.string(),
   paymentMethod: z.enum(['CASH_ON_PICKUP', 'QR']),
@@ -72,7 +74,6 @@ export function CheckoutForm({
       customerName: '',
       customerPhone: '',
       fulfillmentType: 'PICKUP',
-      pickupTime: '',
       deliveryReference: '',
       notes: '',
       paymentMethod: 'CASH_ON_PICKUP',
@@ -84,6 +85,8 @@ export function CheckoutForm({
   const [proof, setProof] = useState<File | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
   const [formMessage, setFormMessage] = useState<string | null>(null);
+  const [dataConfirmed, setDataConfirmed] = useState(false);
+  const [dataConfirmError, setDataConfirmError] = useState<string | null>(null);
   const qrAvailable = Boolean(store.paymentQrImageUrl);
 
   const handleProofSelect = (file: File | null) => {
@@ -103,6 +106,7 @@ export function CheckoutForm({
 
   const onValid = async (values: CheckoutFormValues) => {
     setFormMessage(null);
+    setDataConfirmError(null);
     clearErrors();
     const parsed = baseSchema.safeParse(values);
     if (!parsed.success) {
@@ -110,11 +114,11 @@ export function CheckoutForm({
       return;
     }
     const data = parsed.data;
-    const customerName = data.customerName.trim();
+    const customerName = normalizeFullName(data.customerName);
     const phone = normalizePhone(data.customerPhone);
     let hasError = false;
 
-    if (customerName.length < 2 || customerName.length > 60) {
+    if (!isValidFullName(customerName)) {
       setError('customerName', { message: COPY.checkout.invalidName });
       hasError = true;
     }
@@ -126,12 +130,7 @@ export function CheckoutForm({
       setFormMessage(COPY.checkout.deliveryUnavailable);
       hasError = true;
     }
-    const pickupTime = data.pickupTime.trim();
     const deliveryReference = data.deliveryReference.trim();
-    if (data.fulfillmentType === 'PICKUP' && (pickupTime.length < 1 || pickupTime.length > 40)) {
-      setError('pickupTime', { message: COPY.checkout.invalidPickupTime });
-      hasError = true;
-    }
     if (
       data.fulfillmentType === 'DELIVERY' &&
       (deliveryReference.length < 1 || deliveryReference.length > 200)
@@ -154,6 +153,10 @@ export function CheckoutForm({
         hasError = true;
       }
     }
+    if (!dataConfirmed) {
+      setDataConfirmError(COPY.checkout.dataConfirmationRequired);
+      hasError = true;
+    }
     if (hasError || !phone) return;
 
     const payload: OrderCreatePayload = {
@@ -167,8 +170,9 @@ export function CheckoutForm({
       customerName,
       customerPhone: data.customerPhone.trim(),
       fulfillmentType: data.fulfillmentType,
-      pickupTime: data.fulfillmentType === 'PICKUP' ? pickupTime : null,
-      deliveryReference: data.fulfillmentType === 'DELIVERY' ? deliveryReference : null,
+      ...(data.fulfillmentType === 'DELIVERY'
+        ? { deliveryReference, pickupTime: null }
+        : { pickupTime: null }),
       notes: notes.length > 0 ? notes : null,
       paymentMethod: data.paymentMethod,
       expectedTotalCents: totalCents,
@@ -267,16 +271,13 @@ export function CheckoutForm({
 
         {fulfillmentType === 'PICKUP' ? (
           <div className="mt-4">
-            <Field label={COPY.checkout.pickupTime} htmlFor="pickupTime" error={errors.pickupTime?.message} required>
-              <input
-                id="pickupTime"
-                className={inputClasses}
-                placeholder={COPY.checkout.pickupTimePlaceholder}
-                aria-invalid={Boolean(errors.pickupTime)}
-                aria-describedby={errors.pickupTime ? 'pickupTime-error' : undefined}
-                {...register('pickupTime')}
-              />
-            </Field>
+            <div
+              role="note"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            >
+              <p className="font-bold">{COPY.checkout.pickupTime}</p>
+              <p className="mt-0.5">{COPY.checkout.pickupTimeNotice}</p>
+            </div>
           </div>
         ) : (
           <div className="mt-4">
@@ -366,6 +367,35 @@ export function CheckoutForm({
               onProofSelect={handleProofSelect}
             />
           </div>
+        ) : null}
+      </section>
+
+      <section
+        aria-label="Declaración de datos reales"
+        className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm sm:p-5"
+      >
+        <label htmlFor="data-confirmation" className="flex items-start gap-3 text-sm text-amber-950">
+          <input
+            id="data-confirmation"
+            type="checkbox"
+            checked={dataConfirmed}
+            onChange={(event) => {
+              setDataConfirmed(event.target.checked);
+              if (event.target.checked) setDataConfirmError(null);
+            }}
+            aria-describedby={dataConfirmError ? 'data-confirmation-error' : undefined}
+            className="mt-0.5 h-4 w-4 shrink-0"
+          />
+          <span className="font-medium">{COPY.checkout.dataConfirmation}</span>
+        </label>
+        {dataConfirmError ? (
+          <p
+            id="data-confirmation-error"
+            role="alert"
+            className="mt-2 text-sm font-semibold text-red-800"
+          >
+            {dataConfirmError}
+          </p>
         ) : null}
       </section>
 

@@ -12,6 +12,7 @@ import {
   useCleanupAdminOrderHistory,
   useDeleteAdminOrder,
   useUpdateAdminOrderPayment,
+  useUpdateAdminOrderPickupTime,
   useUpdateAdminOrderStatus,
 } from '../admin-orders.hooks';
 import type { AdminOrderSummary } from '../admin-orders.types';
@@ -48,6 +49,7 @@ export function OrderBoardPage() {
   const paymentMutation = useUpdateAdminOrderPayment();
   const deleteMutation = useDeleteAdminOrder();
   const cleanupMutation = useCleanupAdminOrderHistory();
+  const pickupTimeMutation = useUpdateAdminOrderPickupTime();
 
   useEffect(() => {
     return () => {
@@ -117,7 +119,22 @@ export function OrderBoardPage() {
     ? statusMutation.variables?.orderId
     : paymentMutation.isPending
       ? paymentMutation.variables?.orderId
-      : null;
+      : pickupTimeMutation.isPending
+        ? pickupTimeMutation.variables?.orderId
+        : null;
+
+  const handleUpdatePickupTime = async (
+    order: AdminOrderSummary,
+    pickupTime: string,
+  ): Promise<string | null> => {
+    setActionError(null);
+    try {
+      await pickupTimeMutation.mutateAsync({ orderId: order.id, pickupTime });
+      return null;
+    } catch (error) {
+      return adminErrorMessage(error);
+    }
+  };
 
   const refreshAll = () => {
     void activeQuery.refetch();
@@ -260,6 +277,7 @@ export function OrderBoardPage() {
                   setCancelTarget(target);
                 }}
                 onTogglePayment={(target, next) => void handleTogglePayment(target, next)}
+                onUpdatePickupTime={handleUpdatePickupTime}
               />
             ))}
           </div>
@@ -302,6 +320,7 @@ export function OrderBoardPage() {
                   setCancelTarget(target);
                 }}
                 onTogglePayment={(target, next) => void handleTogglePayment(target, next)}
+                onUpdatePickupTime={handleUpdatePickupTime}
                 onDeleteHistory={(target) => {
                   setDeleteError(null);
                   setDeleteTarget(target);

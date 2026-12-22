@@ -10,6 +10,7 @@ import { formatBs } from '@/lib/domain/money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { saveOrderToHistory } from '@/modules/orders-history/savedOrders';
 import { useCreateOrder } from '../ordering.hooks';
 import type { OrderCreatePayload } from '../ordering.schemas';
 import type { OrderCreatedResponse } from '../ordering.types';
@@ -35,6 +36,14 @@ export function CheckoutPage() {
   ): Promise<OrderCreatedResponse | null> => {
     const order = await submit(payload, proof);
     if (order) {
+      saveOrderToHistory({
+        orderNumber: order.orderNumber,
+        trackingToken: order.trackingToken,
+        createdAt: order.createdAt,
+        totalCents: order.totalCents,
+        customerName: payload.customerName,
+        fulfillmentType: order.fulfillmentType,
+      });
       clear();
       setConfirmation(order);
     }

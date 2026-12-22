@@ -1,7 +1,7 @@
 import { AppError } from '@/lib/domain/errors';
 import { getBusinessDateKey } from '@/lib/domain/time';
 import { isOrderingAvailable } from '@/lib/domain/hours';
-import { normalizePhone, cleanOptionalText } from '@/lib/domain/normalizers';
+import { normalizeFullName, normalizePhone, cleanOptionalText } from '@/lib/domain/normalizers';
 import { generateTrackingToken, generateUuid } from '@/lib/domain/ids';
 import { computeLineTotalCents, computeUnitPriceCents } from '@/lib/domain/pricing';
 import { buildWhatsAppMessage, buildWhatsAppUrl, type FulfillmentType, type PaymentMethod, type PaymentStatus } from '@/lib/domain/whatsapp';
@@ -17,7 +17,11 @@ import {
   validateImageFile,
 } from '@/lib/supabase/storage';
 import type { CategoryRow, OptionGroupRow, OptionRow, ProductRow } from '@/lib/supabase/types';
-import { orderCreatePayloadSchema, type OrderCreatePayload } from './ordering.schemas';
+import {
+  orderCreatePayloadSchema,
+  resolvePickupTimeForOrder,
+  type OrderCreatePayload,
+} from './ordering.schemas';
 import type {
   OrderCreatedResponse,
   OrderItemOptionSnapshot,
@@ -270,11 +274,12 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderCreated
     proofUploadedAt = now.toISOString();
   }
 
-  const pickupTime = payload.fulfillmentType === 'PICKUP' ? cleanOptionalText(payload.pickupTime) : null;
+  // Pickup time is confirmed by the store: always store "Por confirmar" for PICKUP.
+  const pickupTime = resolvePickupTimeForOrder(payload.fulfillmentType);
   const deliveryReference =
     payload.fulfillmentType === 'DELIVERY' ? cleanOptionalText(payload.deliveryReference) : null;
   const notes = cleanOptionalText(payload.notes);
-  const customerName = payload.customerName.trim();
+  const customerName = normalizeFullName(payload.customerName);
   const businessDateKey = getBusinessDateKey(now);
 
   let rpcResult;

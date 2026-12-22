@@ -14,8 +14,9 @@ Web app for **Nuna Coffee**, a single-branch specialty coffee shop in Potosí, B
   required, defaults, Bs price deltas), sold-out states.
 - Live store status from fixed hours **09:00–12:00 and 16:00–21:00** (`America/La_Paz`, UTC-4),
   Potosí address, admin-editable WhatsApp reception number, delivery availability.
-- Guest checkout (no customer accounts): full name, WhatsApp phone, pickup time **or** delivery
-  reference (delivery only when admin enables it), notes, payment method:
+- Guest checkout (no customer accounts): full name + surname (at least two words), WhatsApp phone,
+  delivery reference when delivery is enabled (pickup time is confirmed by the store and stored as
+  "Por confirmar"), notes, mandatory real-data confirmation checkbox, payment method:
   - **Cash on pickup** (`CASH_ON_PICKUP`), or
   - **QR** (`QR`): shows the admin-managed QR image, exact total in Bs, and requires a proof image
     via "Ya pagué - Enviar comprobante" (JPG/PNG/WebP ≤ 5 MB).
@@ -25,7 +26,12 @@ Web app for **Nuna Coffee**, a single-branch specialty coffee shop in Potosí, B
   order.
 - Confirmation with tracking link and WhatsApp button with prefilled message to the store number.
 - Public order tracking page `/order/[trackingToken]` with timeline, polling, payment labels,
-  resilient error handling.
+  resilient error handling, and a WhatsApp contact button with a fulfillment-aware prefilled
+  message.
+- "Mis pedidos" (`/mis-pedidos`): device-local saved order list (no customer account), tracking
+  links, and manual search by order number or tracking token.
+- Admin pickup alert "Confirma la hora de recojo" with inline confirmation/edit of the estimated
+  pickup time.
 - Admin-only panel (Supabase Auth):
   - `/admin/login`
   - `/admin/orders` and `/admin/orders/[orderId]`: live board (5 s polling), QR proof viewer via

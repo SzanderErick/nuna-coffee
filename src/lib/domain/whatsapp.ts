@@ -5,6 +5,11 @@ export type FulfillmentType = 'PICKUP' | 'DELIVERY';
 export type PaymentMethod = 'CASH_ON_PICKUP' | 'QR';
 export type PaymentStatus = 'UNPAID' | 'PAYMENT_SUBMITTED' | 'PAID';
 
+export const PICKUP_TIME_PENDING = 'Por confirmar';
+
+export const STORE_CONTACT_MESSAGE =
+  'Hola Nuna Coffee, tengo una consulta sobre el menú o los pedidos.';
+
 export interface WhatsAppOrderMessageInput {
   customerName: string;
   orderNumber: string;
@@ -25,13 +30,17 @@ const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
 
 const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   CASH_ON_PICKUP: 'Efectivo al recoger',
-  QR: 'Pago por QR - comprobante enviado',
+  QR: 'Pago por QR',
 };
 
 export function buildWhatsAppMessage(input: WhatsAppOrderMessageInput): string {
+  const pickupPending =
+    !input.pickupTime || input.pickupTime.trim().length === 0 || input.pickupTime === PICKUP_TIME_PENDING;
   const fulfillment =
     input.fulfillmentType === 'PICKUP'
-      ? `Lo recogeré a las ${input.pickupTime ?? ''}.`.trim()
+      ? pickupPending
+        ? 'Pasaré a recogerlo al local (hora por confirmar por el local).'
+        : `Lo recogeré a las ${input.pickupTime}.`
       : `Delivery a: ${input.deliveryReference ?? ''}.`.trim();
   const payment = `${PAYMENT_METHOD_LABEL[input.paymentMethod]} (${PAYMENT_STATUS_LABEL[input.paymentStatus]}).`;
   return [
@@ -47,20 +56,28 @@ export function buildWhatsAppUrl(whatsappNumber: string, message: string): strin
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
+/** Generic store contact URL (Hero, Footer, About, store banner, etc.). */
+export function buildStoreContactWhatsAppUrl(whatsappNumber: string): string {
+  return buildWhatsAppUrl(whatsappNumber, STORE_CONTACT_MESSAGE);
+}
+
 export interface TrackingWhatsAppInput {
   customerName: string;
   orderNumber: string;
-  items: Array<{
-    productName: string;
-    quantity: number;
-    options?: Array<{ optionName: string }>;
-  }>;
   totalCents: number;
+  fulfillmentType: FulfillmentType;
+  paymentMethod: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  trackingUrl: string;
 }
 
-export function buildItemsSummary(
-  items: TrackingWhatsAppInput['items'],
-): string {
+export interface SummaryItemInput {
+  productName: string;
+  quantity: number;
+  options?: Array<{ optionName: string }>;
+}
+
+export function buildItemsSummary(items: SummaryItemInput[]): string {
   return items
     .map((item) => {
       const options = (item.options ?? []).map((option) => option.optionName).join(', ');
@@ -70,10 +87,12 @@ export function buildItemsSummary(
 }
 
 export function buildTrackingWhatsAppMessage(input: TrackingWhatsAppInput): string {
-  const itemsSummary = buildItemsSummary(input.items);
   const totalBs = (input.totalCents / 100).toFixed(2);
-  const summaryPart = itemsSummary ? ` (${itemsSummary})` : '';
-  return `Hola, soy ${input.customerName}. Hice el pedido ${input.orderNumber}${summaryPart} por un total de ${totalBs} Bs. Te escribo porque tengo una consulta o inconveniente con mi pedido.`;
+  const fulfillmentLine =
+    input.fulfillmentType === 'PICKUP'
+      ? 'Pasaré a recogerlo al local (hora por confirmar por el local).'
+      : 'Lo pedí a domicilio (hora de entrega por confirmar por el local).';
+  return `Hola Nuna Coffee, soy ${input.customerName}. Acabo de realizar el pedido ${input.orderNumber} por Bs ${totalBs}. ${fulfillmentLine} Pago: ${PAYMENT_METHOD_LABEL[input.paymentMethod]} (${PAYMENT_STATUS_LABEL[input.paymentStatus]}). Seguimiento: ${input.trackingUrl}`;
 }
 
 export function buildTrackingWhatsAppUrl(

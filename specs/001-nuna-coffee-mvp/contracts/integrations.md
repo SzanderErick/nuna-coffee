@@ -219,3 +219,21 @@ Seguimiento: {trackingUrl}
 | `LOG_LEVEL` | server-only | No | `info` default; `silent`/`warn` in tests |
 | `SEED_WHATSAPP_NUMBER` | server-only (seed script) | Local/E2E | Valid `+591` + 7–8 digits for seeded settings |
 | `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | server-only (seed script/E2E) | Local/E2E | Local Supabase Auth admin creation only; never production defaults |
+
+
+### Tracking page dynamic WhatsApp message
+
+The tracking page always shows "Contactar por WhatsApp" using
+`storeWhatsappNumber` (digits only) and `encodeURIComponent` over a message that replaces any
+customer-chosen time with pending store confirmation:
+
+- PICKUP:
+  `Hola Nuna Coffee, soy {customerName}. Acabo de realizar el pedido {orderNumber} por Bs {totalBs}. Pasaré a recogerlo al local (hora por confirmar por el local). Pago: {paymentMethodLabel} ({paymentStatusLabel}). Seguimiento: {trackingUrl}`
+- DELIVERY:
+  `Hola Nuna Coffee, soy {customerName}. Acabo de realizar el pedido {orderNumber} por Bs {totalBs}. Lo pedí a domicilio (hora de entrega por confirmar por el local). Pago: {paymentMethodLabel} ({paymentStatusLabel}). Seguimiento: {trackingUrl}`
+
+Note shown with the button: "Usa este botón solo si tienes alguna consulta o inconveniente; todo el
+estado de tu pedido se actualiza aquí en vivo."
+
+All generic store WhatsApp links (Hero, Footer, Nosotros, store banner) must prefill
+`encodeURIComponent("Hola Nuna Coffee, tengo una consulta sobre el menú o los pedidos.")`.

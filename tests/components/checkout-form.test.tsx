@@ -33,6 +33,17 @@ describe('CheckoutForm', () => {
 
     expect(screen.getByRole('radio', { name: 'Delivery' })).toBeDisabled();
     expect(screen.getByRole('radio', { name: 'Recojo en tienda' })).toBeChecked();
+    expect(screen.queryByLabelText(/Hora de recojo/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'El local te confirmará la hora estimada de recojo de tu pedido en cuanto lo revisemos.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'La información que ingreses en tus datos es importante para la seguridad y entrega correcta de tu pedido. Declaro que mis datos son reales.',
+      ),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'Pago por QR' }));
     expect(screen.getByAltText('Código QR de pago de Nuna Coffee')).toBeInTheDocument();
@@ -56,9 +67,19 @@ describe('CheckoutForm', () => {
     );
 
     await user.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
-    expect(await screen.findByText('Ingresa tu nombre completo (2 a 60 caracteres).')).toBeInTheDocument();
+    expect(await screen.findByText('Por favor ingresa tu nombre y apellido.')).toBeInTheDocument();
     expect(screen.getByText('Ingresa un número boliviano válido (7 u 8 dígitos).')).toBeInTheDocument();
-    expect(screen.getByText('Indica una hora de recojo (máximo 40 caracteres).')).toBeInTheDocument();
+    expect(
+      screen.getByText('Debes marcar la declaración de que tus datos son reales para continuar.'),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    // Single-word name must still be rejected with the exact message.
+    await user.type(screen.getByLabelText(/Nombre completo/), 'Ana');
+    await user.type(screen.getByLabelText(/Teléfono \/ WhatsApp/), '71234567');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
+    expect(await screen.findByText('Por favor ingresa tu nombre y apellido.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -77,9 +98,9 @@ describe('CheckoutForm', () => {
       />,
     );
 
-    await user.type(screen.getByLabelText(/Nombre completo/), 'Ana Quispe');
+    await user.type(screen.getByLabelText(/Nombre completo/), '  Ana   Quispe ');
     await user.type(screen.getByLabelText(/Teléfono \/ WhatsApp/), '71234567');
-    await user.type(screen.getByLabelText(/Hora de recojo/), '10:30');
+    await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Confirmar pedido' }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -88,8 +109,7 @@ describe('CheckoutForm', () => {
       customerName: 'Ana Quispe',
       customerPhone: '71234567',
       fulfillmentType: 'PICKUP',
-      pickupTime: '10:30',
-      deliveryReference: null,
+      pickupTime: null,
       paymentMethod: 'CASH_ON_PICKUP',
       expectedTotalCents: 2900,
     });
@@ -113,7 +133,7 @@ describe('CheckoutForm', () => {
 
     await user.type(screen.getByLabelText(/Nombre completo/), 'Ana Quispe');
     await user.type(screen.getByLabelText(/Teléfono \/ WhatsApp/), '71234567');
-    await user.type(screen.getByLabelText(/Hora de recojo/), '10:30');
+    await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('radio', { name: 'Pago por QR' }));
 
     const badFile = new File(['hello'], 'proof.txt', { type: 'text/plain' });

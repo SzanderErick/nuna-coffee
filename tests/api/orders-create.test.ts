@@ -2,7 +2,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { POST as createOrderRoute } from '@/app/api/orders/route';
 import { resetRateLimits } from '@/lib/api/rate-limit';
-import { orderCreatePayloadSchema } from '@/modules/ordering/ordering.schemas';
+import {
+  orderCreatePayloadSchema,
+  resolvePickupTimeForOrder,
+} from '@/modules/ordering/ordering.schemas';
+import { PICKUP_TIME_PENDING } from '@/lib/domain/whatsapp';
 import { validateImageFile } from '@/lib/supabase/storage';
 
 const ENV_KEYS = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'];
@@ -57,12 +61,14 @@ describe('POST /api/orders validation', () => {
     expect((await response.json()).error.code).toBe('BAD_REQUEST');
   });
 
-  it('enforces pickupTime required for PICKUP and forbidden for DELIVERY', () => {
-    const missingPickup = orderCreatePayloadSchema.safeParse({
+  it('does not require client pickupTime for PICKUP and auto-assigns "Por confirmar"', () => {
+    const pickupWithoutTime = orderCreatePayloadSchema.safeParse({
       ...validPayload,
-      pickupTime: null,
+      pickupTime: undefined,
     });
-    expect(missingPickup.success).toBe(false);
+    expect(pickupWithoutTime.success).toBe(true);
+    expect(resolvePickupTimeForOrder('PICKUP')).toBe(PICKUP_TIME_PENDING);
+    expect(resolvePickupTimeForOrder('DELIVERY')).toBeNull();
 
     const deliveryWithPickup = orderCreatePayloadSchema.safeParse({
       ...validPayload,
@@ -73,6 +79,23 @@ describe('POST /api/orders validation', () => {
     expect(deliveryWithPickup.success).toBe(false);
 
     expect(orderCreatePayloadSchema.safeParse(validPayload).success).toBe(true);
+  });
+
+  it('requires customer name and surname (at least two words)', () => {
+    const singleWord = orderCreatePayloadSchema.safeParse({
+      ...validPayload,
+      customerName: 'Ana',
+    });
+    expect(singleWord.success).toBe(false);
+    if (!singleWord.success) {
+      expect(singleWord.error.issues[0]?.message).toBe('Por favor ingresa tu nombre y apellido.');
+    }
+    const multiSpace = orderCreatePayloadSchema.safeParse({
+      ...validPayload,
+      customerName: '  Ana   Quispe  ',
+    });
+    expect(multiSpace.success).toBe(true);
+    if (multiSpace.success) expect(multiSpace.data.customerName).toBe('Ana Quispe');
   });
 
   it('validates QR proof files (MIME, size, presence)', () => {

@@ -1,10 +1,10 @@
 import { ArrowDown, Clock, MapPin, MessageCircle } from 'lucide-react';
 import { COPY } from '@/lib/copy/es-BO';
-import { toWhatsAppDigits } from '@/lib/domain/normalizers';
+import { buildStoreContactWhatsAppUrl } from '@/lib/domain/whatsapp';
 import type { PublicStoreStatus } from '../catalog.types';
 
 export function HeroSection({ store }: { store: PublicStoreStatus }) {
-  const whatsappDigits = toWhatsAppDigits(store.whatsappNumber);
+  const contactUrl = buildStoreContactWhatsAppUrl(store.whatsappNumber);
   return (
     <section
       aria-labelledby="hero-title"
@@ -47,13 +47,13 @@ export function HeroSection({ store }: { store: PublicStoreStatus }) {
             Ver menú
           </a>
           <a
-            href={`https://wa.me/${whatsappDigits}`}
+            href={contactUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-full border border-[#FAF6F1]/25 bg-white/5 px-4 py-3 text-sm font-semibold text-[#FAF6F1] transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FAF6F1]"
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            Escríbenos por WhatsApp
+            Contáctanos
           </a>
         </div>
 
@@ -94,7 +94,7 @@ export function HeroSection({ store }: { store: PublicStoreStatus }) {
           <div>
             <p className="font-semibold text-white">WhatsApp</p>
             <a
-              href={`https://wa.me/${whatsappDigits}`}
+              href={contactUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="underline decoration-[#C68B59]/60 underline-offset-4 hover:text-white"

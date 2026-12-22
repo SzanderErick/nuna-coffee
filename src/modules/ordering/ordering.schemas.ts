@@ -1,4 +1,19 @@
 import { z } from 'zod';
+import { isValidFullName, normalizeFullName } from '@/lib/domain/normalizers';
+import { PICKUP_TIME_PENDING } from '@/lib/domain/whatsapp';
+
+export function resolvePickupTimeForOrder(
+  fulfillmentType: 'PICKUP' | 'DELIVERY',
+): string | null {
+  return fulfillmentType === 'PICKUP' ? PICKUP_TIME_PENDING : null;
+}
+
+const customerFullNameSchema = z
+  .string()
+  .transform((value) => normalizeFullName(value))
+  .refine((value) => isValidFullName(value), {
+    message: 'Por favor ingresa tu nombre y apellido.',
+  });
 
 export const orderCreateItemSchema = z
   .object({
@@ -18,7 +33,7 @@ export const orderCreateItemSchema = z
 export const orderCreatePayloadSchema = z
   .object({
     items: z.array(orderCreateItemSchema).min(1).max(20),
-    customerName: z.string().trim().min(2).max(60),
+    customerName: customerFullNameSchema,
     customerPhone: z
       .string()
       .min(7)
@@ -34,13 +49,6 @@ export const orderCreatePayloadSchema = z
   .strict()
   .superRefine((value, ctx) => {
     if (value.fulfillmentType === 'PICKUP') {
-      if (!value.pickupTime) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['pickupTime'],
-          message: 'Indica la hora de recojo.',
-        });
-      }
       if (value.deliveryReference) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

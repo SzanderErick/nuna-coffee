@@ -1090,6 +1090,50 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/admin/orders/{orderId}/pickup-time:
+    patch:
+      tags: [Admin Orders]
+      operationId: updateAdminOrderPickupTime
+      summary: Confirm or edit estimated pickup time (Admin)
+      description: |
+        Updates `pickup_time` (trimmed 1–40 chars) for a PICKUP order. PICKUP orders are created
+        with `pickup_time = "Por confirmar"`; admins show a red "Confirma la hora de recojo" alert
+        and confirm/edit it here. DELIVERY orders are rejected with 422 VALIDATION_ERROR.
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [pickupTime]
+              properties:
+                pickupTime:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+      responses:
+        "200":
+          description: Updated order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminOrderDetail"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /api/admin/orders/cleanup-history:
     post:
       tags: [Admin Orders]
@@ -1779,6 +1823,7 @@ components:
           type: string
           minLength: 2
           maxLength: 60
+          description: Full name with at least two words (name and surname), whitespace collapsed; error "Por favor ingresa tu nombre y apellido." otherwise.
         customerPhone:
           type: string
           minLength: 7
@@ -1791,7 +1836,7 @@ components:
           type: [string, "null"]
           minLength: 1
           maxLength: 40
-          description: Required (trimmed 1–40) iff fulfillmentType=PICKUP; must be null/absent for DELIVERY.
+          description: Optional/ignored for PICKUP (server stores "Por confirmar" automatically); must be null/absent for DELIVERY.
         deliveryReference:
           type: [string, "null"]
           minLength: 1

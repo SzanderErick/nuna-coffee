@@ -27,3 +27,13 @@ export const orderPaymentUpdateSchema = z
     paymentStatus: z.enum(['PAID', 'UNPAID']),
   })
   .strict();
+
+export const orderPickupTimeUpdateSchema = z
+  .object({
+    pickupTime: z
+      .string()
+      .trim()
+      .min(1, 'Ingresa una hora estimada de recojo (1 a 40 caracteres).')
+      .max(40, 'Ingresa una hora estimada de recojo (1 a 40 caracteres).'),
+  })
+  .strict();

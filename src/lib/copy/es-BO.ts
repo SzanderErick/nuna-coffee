@@ -66,6 +66,12 @@ export const COPY = {
     delivery: 'Delivery',
     pickupTime: 'Hora de recojo',
     pickupTimePlaceholder: 'Ej. 10:30 o lo antes posible',
+    pickupTimeNotice:
+      'El local te confirmará la hora estimada de recojo de tu pedido en cuanto lo revisemos.',
+    dataConfirmation:
+      'La información que ingreses en tus datos es importante para la seguridad y entrega correcta de tu pedido. Declaro que mis datos son reales.',
+    dataConfirmationRequired:
+      'Debes marcar la declaración de que tus datos son reales para continuar.',
     deliveryReference: 'Referencia de delivery',
     deliveryReferencePlaceholder: 'Dirección, zona y referencias',
     notes: 'Notas del pedido (opcional)',
@@ -85,7 +91,7 @@ export const COPY = {
     submit: 'Confirmar pedido',
     submitting: 'Enviando pedido…',
     requiredField: 'Este campo es obligatorio.',
-    invalidName: 'Ingresa tu nombre completo (2 a 60 caracteres).',
+    invalidName: 'Por favor ingresa tu nombre y apellido.',
     invalidPhone: 'Ingresa un número boliviano válido (7 u 8 dígitos).',
     invalidPickupTime: 'Indica una hora de recojo (máximo 40 caracteres).',
     invalidDeliveryReference: 'Indica una referencia de delivery (máximo 200 caracteres).',

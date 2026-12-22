@@ -8,6 +8,7 @@ import {
   fetchAdminOrder,
   fetchAdminOrders,
   updateAdminOrderPaymentRequest,
+  updateAdminOrderPickupTimeRequest,
   updateAdminOrderStatusRequest,
   type AdminOrderListParams,
 } from './admin-orders.api';
@@ -62,6 +63,18 @@ export function useUpdateAdminOrderPayment() {
   return useMutation({
     mutationFn: (input: { orderId: string; paymentStatus: 'PAID' | 'UNPAID' }) =>
       updateAdminOrderPaymentRequest(input.orderId, input.paymentStatus),
+    onSettled: (_data, _error, variables) => {
+      void queryClient.invalidateQueries({ queryKey: adminOrderKeys.lists });
+      void queryClient.invalidateQueries({ queryKey: adminOrderKeys.detail(variables.orderId) });
+    },
+  });
+}
+
+export function useUpdateAdminOrderPickupTime() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { orderId: string; pickupTime: string }) =>
+      updateAdminOrderPickupTimeRequest(input.orderId, input.pickupTime),
     onSettled: (_data, _error, variables) => {
       void queryClient.invalidateQueries({ queryKey: adminOrderKeys.lists });
       void queryClient.invalidateQueries({ queryKey: adminOrderKeys.detail(variables.orderId) });

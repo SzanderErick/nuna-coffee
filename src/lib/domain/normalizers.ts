@@ -52,3 +52,15 @@ export function normalizeSearchText(input: string): string {
     .toLowerCase()
     .trim();
 }
+
+/** Collapses whitespace and trims. */
+export function normalizeFullName(input: string): string {
+  return input.trim().replace(/\s+/g, ' ');
+}
+
+/** Requires at least two words (name and surname), 2–60 chars after normalizing. */
+export function isValidFullName(input: string): boolean {
+  const normalized = normalizeFullName(input);
+  if (normalized.length < 2 || normalized.length > 60) return false;
+  return normalized.split(' ').filter(Boolean).length >= 2;
+}

@@ -51,6 +51,20 @@ export function updateAdminOrderPaymentRequest(
   });
 }
 
+export function updateAdminOrderPickupTimeRequest(
+  orderId: string,
+  pickupTime: string,
+): Promise<AdminOrderDetail> {
+  return apiFetch<AdminOrderDetail>(
+    `/api/admin/orders/${encodeURIComponent(orderId)}/pickup-time`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pickupTime }),
+    },
+  );
+}
+
 export function deleteAdminOrderRequest(orderId: string): Promise<DeletedOrderResponse> {
   return apiFetch<DeletedOrderResponse>(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
     method: 'DELETE',

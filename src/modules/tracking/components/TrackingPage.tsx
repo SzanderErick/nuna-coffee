@@ -26,12 +26,19 @@ export function TrackingPage({ trackingToken }: { trackingToken: string }) {
 
   const isNotFound = error instanceof ApiError && error.status === 404;
   const isTerminal = Boolean(order && (order.status === 'COMPLETED' || order.status === 'CANCELLED'));
+  const trackingUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/order/${trackingToken}`
+      : `/order/${trackingToken}`;
   const trackingWhatsappUrl = order
     ? buildTrackingWhatsAppUrl(order.storeWhatsappNumber, {
         customerName: order.customerName,
         orderNumber: order.orderNumber,
-        items: order.items,
         totalCents: order.totalCents,
+        fulfillmentType: order.fulfillmentType,
+        paymentMethod: order.paymentMethod,
+        paymentStatus: order.paymentStatus,
+        trackingUrl,
       })
     : null;
 

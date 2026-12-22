@@ -19,33 +19,39 @@ export function StoreHeader({
             <Coffee className="h-4 w-4" aria-hidden="true" />
           </span>
           <span className="leading-tight">
-            <span className="block font-serif text-xl font-bold tracking-tight text-[#2A1A14]">
+            <span className="block font-serif text-lg font-bold tracking-tight text-[#2A1A14] sm:text-xl">
               {COPY.brand}
             </span>
-            <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8A5A36]">
+            <span className="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-[#8A5A36] sm:block">
               Café de especialidad
             </span>
           </span>
         </Link>
 
-        <nav aria-label="Navegación principal" className="flex items-center gap-1 sm:gap-2">
+        <nav aria-label="Navegación principal" className="flex items-center gap-0.5 sm:gap-2">
           <Link
             href="/"
-            className="rounded-full px-3 py-2 text-sm font-semibold text-[#2A1A14] transition hover:bg-white/80"
+            className="rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-white/80 sm:px-3 sm:text-sm"
           >
             {COPY.nav.menu}
           </Link>
           <Link
             href="/nosotros"
-            className="inline-flex rounded-full px-2.5 py-2 text-sm font-semibold text-[#2A1A14] transition hover:bg-white/80 sm:px-3"
+            className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-white/80 sm:px-3 sm:text-sm"
           >
             {COPY.nav.about}
+          </Link>
+          <Link
+            href="/mis-pedidos"
+            className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-white/80 sm:px-3 sm:text-sm"
+          >
+            Mis pedidos
           </Link>
           {onOpenCart ? (
             <button
               type="button"
               onClick={onOpenCart}
-              className="relative inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2A1A14] px-4 py-2 text-sm font-bold text-[#FAF6F1] shadow-sm transition hover:bg-[#3B231A] active:scale-[0.98]"
+              className="relative inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#2A1A14] px-3 py-2 text-xs font-bold text-[#FAF6F1] shadow-sm transition hover:bg-[#3B231A] active:scale-[0.98] sm:px-4 sm:text-sm"
               aria-label={`${COPY.nav.cart}${cartCount > 0 ? `, ${cartCount} productos` : ''}`}
             >
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
