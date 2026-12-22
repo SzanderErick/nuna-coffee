@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -9,12 +9,15 @@ import { PollingNotice } from '@/components/ui/PollingNotice';
 import { Skeleton } from '@/components/ui/Skeleton';
 import {
   useAdminOrders,
+  useCleanupAdminOrderHistory,
+  useDeleteAdminOrder,
   useUpdateAdminOrderPayment,
   useUpdateAdminOrderStatus,
 } from '../admin-orders.hooks';
 import type { AdminOrderSummary } from '../admin-orders.types';
 import { adminErrorMessage } from '../error-message';
 import { CancelOrderDialog } from './CancelOrderDialog';
+import { DeleteOrderHistoryDialog, type DeleteHistoryMode } from './DeleteOrderHistoryDialog';
 import { OrderCard } from './OrderCard';
 
 type StatusTab = 'ALL' | 'RECEIVED' | 'PREPARING' | 'READY';
@@ -32,11 +35,71 @@ export function OrderBoardPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<AdminOrderSummary | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminOrderSummary | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [cleanupError, setCleanupError] = useState<string | null>(null);
+  const [historyNotice, setHistoryNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const activeQuery = useAdminOrders({ view: 'active' });
   const historyQuery = useAdminOrders({ view: 'history', limit: historyLimit, offset: 0 });
   const statusMutation = useUpdateAdminOrderStatus();
   const paymentMutation = useUpdateAdminOrderPayment();
+  const deleteMutation = useDeleteAdminOrder();
+  const cleanupMutation = useCleanupAdminOrderHistory();
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    };
+  }, []);
+
+  const showHistoryNotice = (message: string) => {
+    setHistoryNotice(message);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setHistoryNotice(null), 6000);
+  };
+
+  const handleDeleteHistoryConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id);
+      const orderNumber = deleteTarget.orderNumber;
+      setDeleteTarget(null);
+      showHistoryNotice(`Pedido ${orderNumber} eliminado del historial.`);
+    } catch (error) {
+      setDeleteError(adminErrorMessage(error));
+    }
+  };
+
+  const handleCleanupHistoryConfirm = async () => {
+    setCleanupError(null);
+    try {
+      const result = await cleanupMutation.mutateAsync();
+      setCleanupOpen(false);
+      showHistoryNotice(
+        result.deletedCount > 0
+          ? `Historial completado vaciado: ${result.deletedCount} pedido(s) eliminado(s).`
+          : 'No hay pedidos completados y pagados para eliminar.',
+      );
+    } catch (error) {
+      setCleanupError(adminErrorMessage(error));
+    }
+  };
+
+  const deleteDialogMode: DeleteHistoryMode = cleanupOpen ? 'all' : 'single';
+  const deleteDialogOpen = cleanupOpen || deleteTarget !== null;
+  const deleteDialogPending = deleteMutation.isPending || cleanupMutation.isPending;
+  const deleteDialogError = cleanupOpen ? cleanupError : deleteError;
+  const closeDeleteDialog = () => {
+    if (deleteDialogPending) return;
+    setDeleteTarget(null);
+    setCleanupOpen(false);
+    setDeleteError(null);
+    setCleanupError(null);
+  };
 
   const activeOrders = activeQuery.data?.orders ?? [];
   const historyOrders = historyQuery.data?.orders ?? [];
@@ -135,6 +198,16 @@ export function OrderBoardPage() {
         </div>
       ) : null}
 
+      {historyNotice ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-900"
+        >
+          {historyNotice}
+        </p>
+      ) : null}
+
       <section aria-labelledby="active-orders-title">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 id="active-orders-title" className="text-lg font-bold">
@@ -194,10 +267,24 @@ export function OrderBoardPage() {
       </section>
 
       <section aria-labelledby="history-title">
-        <h2 id="history-title" className="mb-3 text-lg font-bold">
-          Historial de hoy{' '}
-          {historyQuery.data?.businessDate ? `(${historyQuery.data.businessDate})` : ''}
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="history-title" className="text-lg font-bold">
+            Historial de hoy{' '}
+            {historyQuery.data?.businessDate ? `(${historyQuery.data.businessDate})` : ''}
+          </h2>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={cleanupMutation.isPending || historyQuery.isLoading}
+            onClick={() => {
+              setCleanupError(null);
+              setCleanupOpen(true);
+            }}
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Vaciar historial completado
+          </Button>
+        </div>
         {historyQuery.isLoading && !historyQuery.data ? (
           <Skeleton className="h-32 w-full" />
         ) : historyOrders.length === 0 ? (
@@ -215,6 +302,10 @@ export function OrderBoardPage() {
                   setCancelTarget(target);
                 }}
                 onTogglePayment={(target, next) => void handleTogglePayment(target, next)}
+                onDeleteHistory={(target) => {
+                  setDeleteError(null);
+                  setDeleteTarget(target);
+                }}
               />
             ))}
             {historyQuery.data && historyQuery.data.total > historyOrders.length ? (
@@ -241,6 +332,18 @@ export function OrderBoardPage() {
           }
         }}
         onConfirm={(reason) => void handleCancelConfirm(reason)}
+      />
+
+      <DeleteOrderHistoryDialog
+        open={deleteDialogOpen}
+        mode={deleteDialogMode}
+        orderNumber={deleteTarget?.orderNumber ?? null}
+        pending={deleteDialogPending}
+        error={deleteDialogError}
+        onClose={closeDeleteDialog}
+        onConfirm={() =>
+          void (cleanupOpen ? handleCleanupHistoryConfirm() : handleDeleteHistoryConfirm())
+        }
       />
     </div>
   );

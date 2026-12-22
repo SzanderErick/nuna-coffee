@@ -1,5 +1,10 @@
 import { apiFetch } from '@/lib/api/client';
-import type { AdminOrderDetail, AdminOrderListResponse } from './admin-orders.types';
+import type {
+  AdminOrderDetail,
+  AdminOrderListResponse,
+  CleanupHistoryResponse,
+  DeletedOrderResponse,
+} from './admin-orders.types';
 
 export interface AdminOrderListParams {
   view: 'active' | 'history';
@@ -43,5 +48,17 @@ export function updateAdminOrderPaymentRequest(
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ paymentStatus }),
+  });
+}
+
+export function deleteAdminOrderRequest(orderId: string): Promise<DeletedOrderResponse> {
+  return apiFetch<DeletedOrderResponse>(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function cleanupAdminOrderHistoryRequest(): Promise<CleanupHistoryResponse> {
+  return apiFetch<CleanupHistoryResponse>('/api/admin/orders/cleanup-history', {
+    method: 'POST',
   });
 }

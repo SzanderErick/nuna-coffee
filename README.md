@@ -30,7 +30,9 @@ Web app for **Nuna Coffee**, a single-branch specialty coffee shop in Potosí, B
   - `/admin/login`
   - `/admin/orders` and `/admin/orders/[orderId]`: live board (5 s polling), QR proof viewer via
     short-lived signed URLs (≤ 10 min), state machine transitions, cancellation with reason, payment
-    verification, audit history.
+    verification, audit history. Completed + PAID history orders can be permanently deleted one by
+    one or via "Vaciar historial completado" (removes proofs from Storage best-effort and cascades
+    items/options/status events); active orders keep cancel-with-reason only.
   - `/admin/menu`: categories/products/option groups/options CRUD with confirmed permanent delete actions (category delete returns `409 CATEGORY_HAS_PRODUCTS` when it has products; product/option-group/option deletes preserve order snapshots), availability toggles, and public menu refresh. Product photos are selected from gallery/camera (`accept="image/*"`), compressed in-browser to WebP/JPEG (max 1200 px, quality ~0.82), uploaded to the public `product-images` bucket, and old files are cleaned up best-effort; external image URLs remain available as a secondary option.
   - `/admin/settings`: store name, WhatsApp reception number, accepting-orders toggle, delivery
     ON/OFF toggle with reminder banner (delivery ON outside business hours or > 4 hours), single

@@ -48,3 +48,12 @@ export interface AdminOrderListResponse {
   offset: number;
   businessDate: string;
 }
+
+export interface DeletedOrderResponse {
+  id: string;
+  deleted: true;
+}
+
+export interface CleanupHistoryResponse {
+  deletedCount: number;
+}

@@ -1,8 +1,13 @@
 import { AppError } from '@/lib/domain/errors';
-import { validateOrderTransition, validatePaymentStatusChange, ACTIVE_ORDER_STATUSES } from '@/lib/domain/state-machine';
+import {
+  validateOrderTransition,
+  validatePaymentStatusChange,
+  assertOrderHistoryDeletable,
+  ACTIVE_ORDER_STATUSES,
+} from '@/lib/domain/state-machine';
 import { getBusinessDateIso } from '@/lib/domain/time';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
-import { createProofSignedUrl } from '@/lib/supabase/storage';
+import { createProofSignedUrl, PAYMENT_PROOFS_BUCKET } from '@/lib/supabase/storage';
 import type {
   OrderItemOptionRow,
   OrderItemRow,
@@ -21,6 +26,8 @@ import type {
   AdminOrderListResponse,
   AdminOrderStatusEvent,
   AdminOrderSummary,
+  CleanupHistoryResponse,
+  DeletedOrderResponse,
 } from './admin-orders.types';
 import type { AdminOrderListQuery } from './admin-orders.schemas';
 
@@ -222,4 +229,69 @@ export async function updateAdminOrderPayment(
   const updated = await getAdminOrder(orderId);
   void admin;
   return { previousPaymentStatus: order.payment_status, order: updated };
+}
+
+/**
+ * Deletes a payment proof from the private bucket. Failures are logged with
+ * console.error but never block deleting the order history record.
+ */
+async function deletePaymentProofBestEffort(orderId: string, proofPath: string): Promise<void> {
+  try {
+    const supabase = getSupabaseAdmin();
+    const { error } = await supabase.storage.from(PAYMENT_PROOFS_BUCKET).remove([proofPath]);
+    if (error) {
+      console.error('[admin-orders] No se pudo eliminar el comprobante de pago de Storage', {
+        orderId,
+        error: error.message,
+      });
+    }
+  } catch (error) {
+    console.error('[admin-orders] Error al eliminar el comprobante de pago de Storage', {
+      orderId,
+      errorName: error instanceof Error ? error.name : 'unknown',
+    });
+  }
+}
+
+/**
+ * Permanently deletes a single order from history only when it is COMPLETED
+ * and PAID. Removes its private payment proof first (best-effort) and relies on
+ * ON DELETE CASCADE for order_items/order_item_options/order_status_events.
+ */
+export async function deleteCompletedPaidOrder(orderId: string): Promise<DeletedOrderResponse> {
+  const order = await fetchOrderRow(orderId);
+  assertOrderHistoryDeletable(order.status, order.payment_status);
+  if (order.payment_proof_path) {
+    await deletePaymentProofBestEffort(order.id, order.payment_proof_path);
+  }
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase.from('orders').delete().eq('id', orderId);
+  if (error) throw new AppError('INTERNAL_ERROR');
+  return { id: orderId, deleted: true };
+}
+
+/**
+ * Bulk deletes all COMPLETED + PAID history orders and their private payment
+ * proofs. Other orders (active or not paid) are untouched.
+ */
+export async function cleanupCompletedPaidOrders(): Promise<CleanupHistoryResponse> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from('orders')
+    .select('id, payment_proof_path')
+    .eq('status', 'COMPLETED')
+    .eq('payment_status', 'PAID');
+  if (error) throw new AppError('INTERNAL_ERROR');
+  const rows = (data ?? []) as Array<{ id: string; payment_proof_path: string | null }>;
+  if (rows.length === 0) return { deletedCount: 0 };
+
+  for (const row of rows) {
+    if (row.payment_proof_path) {
+      await deletePaymentProofBestEffort(row.id, row.payment_proof_path);
+    }
+  }
+  const ids = rows.map((row) => row.id);
+  const { error: deleteError } = await supabase.from('orders').delete().in('id', ids);
+  if (deleteError) throw new AppError('INTERNAL_ERROR');
+  return { deletedCount: ids.length };
 }

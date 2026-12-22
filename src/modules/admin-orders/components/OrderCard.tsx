@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Clock, MessageCircle, Phone } from 'lucide-react';
+import { Clock, MessageCircle, Phone, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { COPY } from '@/lib/copy/es-BO';
@@ -18,12 +18,14 @@ export function OrderCard({
   onAdvance,
   onCancelRequest,
   onTogglePayment,
+  onDeleteHistory,
 }: {
   order: AdminOrderSummary;
   isPending: boolean;
   onAdvance: (order: AdminOrderSummary, toStatus: 'PREPARING' | 'READY' | 'COMPLETED') => void;
   onCancelRequest: (order: AdminOrderSummary) => void;
   onTogglePayment: (order: AdminOrderSummary, next: 'PAID' | 'UNPAID') => void;
+  onDeleteHistory?: (order: AdminOrderSummary) => void;
 }) {
   const now = useNow(30_000);
   const elapsedMinutes = Math.max(
@@ -31,6 +33,8 @@ export function OrderCard({
     Math.floor((now.getTime() - new Date(order.createdAt).getTime()) / 60_000),
   );
   const isNew = order.status === 'RECEIVED';
+  const isDeletableHistory =
+    order.status === 'COMPLETED' && order.paymentStatus === 'PAID' && Boolean(onDeleteHistory);
 
   return (
     <article
@@ -147,14 +151,27 @@ export function OrderCard({
           onAdvance={(toStatus) => onAdvance(order, toStatus)}
           onCancelRequest={() => onCancelRequest(order)}
         />
-        {order.status !== 'CANCELLED' ? (
-          <PaymentToggle
-            paymentStatus={order.paymentStatus}
-            orderStatus={order.status}
-            isPending={isPending}
-            onToggle={(next) => onTogglePayment(order, next)}
-          />
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {order.status !== 'CANCELLED' ? (
+            <PaymentToggle
+              paymentStatus={order.paymentStatus}
+              orderStatus={order.status}
+              isPending={isPending}
+              onToggle={(next) => onTogglePayment(order, next)}
+            />
+          ) : null}
+          {isDeletableHistory && onDeleteHistory ? (
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={() => onDeleteHistory(order)}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold text-red-700 underline decoration-red-300 underline-offset-2 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              Eliminar del historial
+            </button>
+          ) : null}
+        </div>
       </div>
     </article>
   );

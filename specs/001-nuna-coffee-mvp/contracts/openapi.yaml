@@ -422,6 +422,47 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+    delete:
+      tags: [Admin Orders]
+      operationId: deleteAdminOrderHistory
+      summary: Delete a completed and paid order from history (Admin)
+      description: |
+        Permanently deletes a single order only when `status = COMPLETED` AND
+        `payment_status = PAID`. Removes its private payment proof from the `payment-proofs`
+        bucket best-effort (failures logged with console.error without blocking), then deletes the
+        `orders` row; `order_items`, `order_item_options`, and `order_status_events` cascade.
+        Any other status/payment combination returns 409 `ORDER_NOT_DELETABLE` with message
+        "Solo se pueden eliminar pedidos del historial que ya estén completados y pagados."
+      security:
+        - adminSession: []
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Order deleted from history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedOrderResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/OrderNotFound"
+        "409":
+          description: Order is not COMPLETED + PAID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: ORDER_NOT_DELETABLE
+                  message: Solo se pueden eliminar pedidos del historial que ya estén completados y pagados.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /api/admin/orders/{orderId}/status:
     patch:
       tags: [Admin Orders]
@@ -1049,6 +1090,31 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/admin/orders/cleanup-history:
+    post:
+      tags: [Admin Orders]
+      operationId: cleanupAdminOrderHistory
+      summary: Delete all completed and paid orders from history (Admin)
+      description: |
+        Bulk deletes all orders with `status = COMPLETED` and `payment_status = PAID`, removing
+        their private payment proofs from `payment-proofs` best-effort. Active or non-paid orders
+        are untouched.
+      security:
+        - adminSession: []
+      responses:
+        "200":
+          description: Cleanup result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupHistoryResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /api/admin/settings:
     get:
       tags: [Admin Settings]
@@ -1358,6 +1424,7 @@ components:
         - PRICE_CHANGED
         - INVALID_TRANSITION
         - ORDER_CANCELLED
+        - ORDER_NOT_DELETABLE
         - SLUG_CONFLICT
         - CATEGORY_HAS_PRODUCTS
         - INVALID_SELECTION_RULES
@@ -2830,6 +2897,26 @@ components:
         paymentQrUpdatedAt:
           type: string
           format: date-time
+
+    DeletedOrderResponse:
+      type: object
+      additionalProperties: false
+      required: [id, deleted]
+      properties:
+        id:
+          type: string
+        deleted:
+          type: boolean
+          const: true
+
+    CleanupHistoryResponse:
+      type: object
+      additionalProperties: false
+      required: [deletedCount]
+      properties:
+        deletedCount:
+          type: integer
+          minimum: 0
 
     DeleteResponse:
       type: object

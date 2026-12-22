@@ -69,3 +69,13 @@ export function validatePaymentStatusChange(
   // Returns true when an update is needed (idempotent same-values are a no-op).
   return currentPaymentStatus !== nextPaymentStatus;
 }
+
+/** Only completed AND paid history orders may be permanently deleted. */
+export function assertOrderHistoryDeletable(
+  orderStatus: OrderStatus,
+  paymentStatus: PaymentStatus,
+): void {
+  if (orderStatus !== 'COMPLETED' || paymentStatus !== 'PAID') {
+    throw new AppError('ORDER_NOT_DELETABLE');
+  }
+}

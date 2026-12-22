@@ -3,6 +3,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AdminOrderDetail, AdminOrderListResponse } from './admin-orders.types';
 import {
+  cleanupAdminOrderHistoryRequest,
+  deleteAdminOrderRequest,
   fetchAdminOrder,
   fetchAdminOrders,
   updateAdminOrderPaymentRequest,
@@ -63,6 +65,29 @@ export function useUpdateAdminOrderPayment() {
     onSettled: (_data, _error, variables) => {
       void queryClient.invalidateQueries({ queryKey: adminOrderKeys.lists });
       void queryClient.invalidateQueries({ queryKey: adminOrderKeys.detail(variables.orderId) });
+    },
+  });
+}
+
+export function useDeleteAdminOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => deleteAdminOrderRequest(orderId),
+    onSuccess: (_data, orderId) => {
+      queryClient.removeQueries({ queryKey: adminOrderKeys.detail(orderId) });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: adminOrderKeys.lists });
+    },
+  });
+}
+
+export function useCleanupAdminOrderHistory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => cleanupAdminOrderHistoryRequest(),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: adminOrderKeys.lists });
     },
   });
 }

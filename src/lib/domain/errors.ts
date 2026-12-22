@@ -20,6 +20,7 @@ export type ErrorCode =
   | 'PRICE_CHANGED'
   | 'INVALID_TRANSITION'
   | 'ORDER_CANCELLED'
+  | 'ORDER_NOT_DELETABLE'
   | 'SLUG_CONFLICT'
   | 'CATEGORY_HAS_PRODUCTS'
   | 'INVALID_SELECTION_RULES'
@@ -55,6 +56,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   PRICE_CHANGED: 409,
   INVALID_TRANSITION: 409,
   ORDER_CANCELLED: 409,
+  ORDER_NOT_DELETABLE: 409,
   SLUG_CONFLICT: 409,
   CATEGORY_HAS_PRODUCTS: 409,
   INVALID_SELECTION_RULES: 422,
@@ -91,6 +93,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   PRICE_CHANGED: 'Los precios del menú cambiaron. Revisa tu pedido antes de confirmar.',
   INVALID_TRANSITION: 'El pedido ya fue actualizado por otra persona.',
   ORDER_CANCELLED: 'No se puede cambiar el pago de un pedido cancelado.',
+  ORDER_NOT_DELETABLE:
+    'Solo se pueden eliminar pedidos del historial que ya estén completados y pagados.',
   SLUG_CONFLICT: 'Ya existe un elemento con ese slug.',
   CATEGORY_HAS_PRODUCTS:
     'No se puede eliminar la categoría porque tiene productos asociados. Elimínalos o muévelos primero.',
