@@ -7,7 +7,7 @@ export function SearchBar({ value, onChange }: { value: string; onChange: (value
   return (
     <div className="relative">
       <Search
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-500"
+        className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A5A36]"
         aria-hidden="true"
       />
       <label htmlFor="menu-search" className="sr-only">
@@ -19,14 +19,14 @@ export function SearchBar({ value, onChange }: { value: string; onChange: (value
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={COPY.menu.searchPlaceholder}
-        className="w-full rounded-xl border border-[var(--nuna-border)] bg-white py-2.5 pl-9 pr-10 text-sm placeholder:text-stone-400"
+        className="w-full rounded-full border border-[var(--nuna-border)] bg-white py-3 pl-11 pr-11 text-sm text-[#2A1A14] shadow-[0_2px_10px_rgba(42,26,20,0.04)] placeholder:text-stone-400 focus:border-[#C68B59] focus:outline-none"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label={COPY.menu.clearSearch}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-stone-600 hover:bg-stone-100"
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-stone-600 transition hover:bg-stone-100"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

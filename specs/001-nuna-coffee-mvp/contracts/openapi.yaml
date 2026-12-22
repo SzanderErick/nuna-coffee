@@ -999,6 +999,55 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/admin/products/{id}/image:
+    post:
+      tags: [Admin Menu]
+      operationId: uploadAdminProductImage
+      summary: Upload or replace a product photo (Admin)
+      description: |
+        Uploads a client-compressed product image (WebP/JPEG/PNG, 1 byte–5,242,880 bytes) to the
+        public `product-images` Supabase Storage bucket using the server-only service-role client,
+        saves its public URL in `products.image_url`, and best-effort deletes the previous uploaded
+        image when it belonged to that bucket. Protected by the admin Supabase Auth session.
+      security:
+        - adminSession: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Product with updated imageUrl
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminProduct"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/ProductNotFound"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /api/admin/settings:
     get:
       tags: [Admin Settings]

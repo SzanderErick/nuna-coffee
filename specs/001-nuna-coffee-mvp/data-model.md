@@ -288,6 +288,7 @@ Canonical rules/error mapping: [`contracts/order-lifecycle.md`](./contracts/orde
 |--------|------------|---------------------|-------------|-------|
 | `payment-qr` | Public read | `current.<ext>` (single current image; replaced on upload) | `image/jpeg` \| `image/png` \| `image/webp`, 1 byte–5,242,880 bytes | Public URL exposed in store status (`paymentQrImageUrl` + `?v={paymentQrUpdatedAt ms}`); write/update/delete only via server service-role after admin auth; no anon write policy |
 | `payment-proofs` | Private | `orders/{orderId}/{uuid}.{ext}` | `image/jpeg` \| `image/png` \| `image/webp`, 1 byte–5,242,880 bytes | Uploaded server-side during QR order creation; never public; admin access only via server-generated signed URLs TTL ≤ 600 s; cleanup on failed DB transaction; no anon policies |
+| `product-images` | Public read | `products/{productId}/{uuid}.{ext}` | `image/webp` \| `image/jpeg` \| `image/png`, 1 byte–5,242,880 bytes | Uploaded via authenticated admin endpoint after client-side compression (max 1200 px, WebP/JPEG ~0.82); URL saved in `products.image_url`; previous uploaded file and product delete attempt best-effort cleanup; no anon write policy; migration `0002_product_images.sql` |
 
 Both buckets are declared in SQL migration via `storage.buckets` inserts and RLS policies on
 `storage.objects`; only `payment-qr` has a public `SELECT` policy. The service-role key bypasses

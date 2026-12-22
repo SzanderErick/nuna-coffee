@@ -8,7 +8,9 @@ test.describe('Performance smoke checks', () => {
     await page.setViewportSize({ width: 360, height: 800 });
     const started = Date.now();
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Nuna Coffee' }).first()).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Café de especialidad en el corazón de Potosí' }),
+    ).toBeVisible();
     await expect(page.getByRole('button', { name: /Personalizar|Agregar al carrito/ }).first()).toBeVisible();
     const elapsed = Date.now() - started;
     // Generous CI threshold; local target is < 2s per plan goals.

@@ -24,6 +24,7 @@ import {
   updateProductAvailabilityRequest,
   updateProductRequest,
   updateOptionAvailabilityRequest,
+  uploadProductImageRequest,
 } from '../admin-menu.api';
 import { useAdminMenu, useInvalidateAdminMenu } from '../admin-menu.hooks';
 import type {
@@ -195,8 +196,11 @@ export function AdminMenuPage() {
             pending={pending}
             serverError={dialogError}
             onCancel={closeDialog}
-            onSubmit={(input) =>
-              void runAction(() => createProductRequest(input as ProductCreateInput))
+            onSubmit={(input, imageFile) =>
+              void runAction(async () => {
+                const created = await createProductRequest(input as ProductCreateInput);
+                if (imageFile) await uploadProductImageRequest(created.id, imageFile);
+              })
             }
           />
         );
@@ -209,10 +213,11 @@ export function AdminMenuPage() {
             pending={pending}
             serverError={dialogError}
             onCancel={closeDialog}
-            onSubmit={(input) =>
-              void runAction(() =>
-                updateProductRequest(dialog.product.id, input as ProductUpdateInput),
-              )
+            onSubmit={(input, imageFile) =>
+              void runAction(async () => {
+                await updateProductRequest(dialog.product.id, input as ProductUpdateInput);
+                if (imageFile) await uploadProductImageRequest(dialog.product.id, imageFile);
+              })
             }
           />
         );

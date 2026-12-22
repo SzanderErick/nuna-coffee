@@ -16,7 +16,9 @@ test.describe('Accessibility cross-flow checks', () => {
     ]) {
       await page.setViewportSize(viewport);
       await page.goto('/');
-      await expect(page.getByRole('heading', { name: 'Nuna Coffee' }).first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Café de especialidad en el corazón de Potosí' }),
+      ).toBeVisible();
       await expectNoCriticalAxeViolations(page);
 
       await page.goto('/checkout');

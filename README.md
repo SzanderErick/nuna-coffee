@@ -31,7 +31,7 @@ Web app for **Nuna Coffee**, a single-branch specialty coffee shop in Potosí, B
   - `/admin/orders` and `/admin/orders/[orderId]`: live board (5 s polling), QR proof viewer via
     short-lived signed URLs (≤ 10 min), state machine transitions, cancellation with reason, payment
     verification, audit history.
-  - `/admin/menu`: categories/products/option groups/options CRUD with confirmed permanent delete actions (category delete returns `409 CATEGORY_HAS_PRODUCTS` when it has products; product/option-group/option deletes preserve order snapshots), availability toggles, and public menu refresh.
+  - `/admin/menu`: categories/products/option groups/options CRUD with confirmed permanent delete actions (category delete returns `409 CATEGORY_HAS_PRODUCTS` when it has products; product/option-group/option deletes preserve order snapshots), availability toggles, and public menu refresh. Product photos are selected from gallery/camera (`accept="image/*"`), compressed in-browser to WebP/JPEG (max 1200 px, quality ~0.82), uploaded to the public `product-images` bucket, and old files are cleaned up best-effort; external image URLs remain available as a secondary option.
   - `/admin/settings`: store name, WhatsApp reception number, accepting-orders toggle, delivery
     ON/OFF toggle with reminder banner (delivery ON outside business hours or > 4 hours), single
     payment QR image upload/replace, creator profile for `/nosotros`.
@@ -104,9 +104,13 @@ npm run db:reset     # supabase db reset (local)
 ## Supabase Setup (Hosted / Production)
 
 1. Create a Supabase project.
-2. Run `supabase db push` (or execute `supabase/migrations/0001_init.sql`) to create tables, RLS
-   policies, storage buckets (`payment-qr` public read, `payment-proofs` private), and RPCs
-   (`create_order`, `transition_order`).
+2. Apply migrations: `supabase db push` (or execute `supabase/migrations/0001_init.sql` and
+   `supabase/migrations/0002_product_images.sql`). This creates tables, RLS policies, RPCs
+   (`create_order`, `transition_order`), and storage buckets: `payment-qr` (public read),
+   `payment-proofs` (private), and `product-images` (public read; writes only through the
+   authenticated admin API using the server-only service role key). If the production project
+   already had the earlier migration, run `0002_product_images.sql` (or `supabase db push`) before
+   uploading product photos.
 3. Authentication → Providers → Email: disable "Allow new users to sign up"; create the admin user
    manually (Authentication → Users → Add user) or via Admin API.
 4. Set server-only env vars (`SUPABASE_SERVICE_ROLE_KEY`, optional `MAKE_WEBHOOK_URL`,

@@ -1,10 +1,23 @@
 import type { Metadata, Viewport } from 'next';
+import { Inter, Playfair_Display } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import './globals.css';
 
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const playfair = Playfair_Display({
+  subsets: ['latin'],
+  variable: '--font-playfair',
+  display: 'swap',
+});
+
 export const metadata: Metadata = {
-  title: 'Nuna Coffee — Menú y pedidos',
+  title: 'Nuna Coffee — Café de especialidad en Potosí',
   description:
     'Café de especialidad en Potosí. Revisa el menú, pide para recojo o delivery y paga en efectivo o por QR.',
 };
@@ -12,12 +25,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#2b1a12',
+  themeColor: '#2A1A14',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-BO">
+    <html lang="es-BO" className={`${inter.variable} ${playfair.variable}`}>
       <body>
         <a
           href="#contenido"

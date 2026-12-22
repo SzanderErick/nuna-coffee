@@ -1,10 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ImagePlus, Plus, Trash2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Field, inputClasses } from '@/components/ui/Field';
 import type { SelectionType } from '@/lib/supabase/types';
+import {
+  compressProductImage,
+  formatOptimizationSummary,
+  isSupportedImageFile,
+} from '../imageCompression';
 import type { AdminCategoryWithProducts, AdminProduct } from '../admin-menu.types';
 import type {
   OptionGroupCreateInput,
@@ -49,7 +54,7 @@ export function ProductForm({
   categories: AdminCategoryWithProducts[];
   pending: boolean;
   serverError: string | null;
-  onSubmit: (input: ProductCreateInput | ProductUpdateInput) => void;
+  onSubmit: (input: ProductCreateInput | ProductUpdateInput, imageFile: File | null) => void;
   onCancel: () => void;
 }) {
   const firstCategoryId = categories[0]?.id ?? '';
@@ -66,6 +71,63 @@ export function ProductForm({
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
   const [groups, setGroups] = useState<NestedGroup[]>([]);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  const [compressedFile, setCompressedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(initial?.imageUrl ?? null);
+  const [imageInfo, setImageInfo] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [isCompressing, setIsCompressing] = useState(false);
+  const objectUrlRef = useRef<string | null>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    };
+  }, []);
+
+  const handleImageSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImageError(null);
+    if (!isSupportedImageFile(file)) {
+      setImageError('Selecciona una imagen (JPG, PNG, WebP o HEIC compatible con tu navegador).');
+      return;
+    }
+    setIsCompressing(true);
+    try {
+      const result = await compressProductImage(file);
+      if (result.optimizedSize > 5 * 1024 * 1024) {
+        setImageError('La imagen optimizada supera los 5 MB permitidos.');
+        return;
+      }
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      const objectUrl = URL.createObjectURL(result.file);
+      objectUrlRef.current = objectUrl;
+      setCompressedFile(result.file);
+      setPreviewUrl(objectUrl);
+      setImageInfo(formatOptimizationSummary(result.originalSize, result.optimizedSize));
+    } catch {
+      setImageError(
+        'No se pudo procesar la imagen. Prueba con una foto JPG, PNG o WebP (algunos navegadores no decodifican HEIC).',
+      );
+    } finally {
+      setIsCompressing(false);
+    }
+  };
+
+  const clearSelectedImage = () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    setCompressedFile(null);
+    setImageInfo(null);
+    setImageError(null);
+    setPreviewUrl(initial?.imageUrl ?? null);
+    if (imageInputRef.current) imageInputRef.current.value = '';
+  };
 
   const addGroup = () => {
     setGroups((prev) => [
@@ -143,7 +205,7 @@ export function ProductForm({
       setLocalError('La descripción no puede superar 300 caracteres.');
       return;
     }
-    if (imageUrl.trim()) {
+    if (!compressedFile && imageUrl.trim()) {
       try {
         const parsedUrl = new URL(imageUrl.trim());
         if (!['http:', 'https:'].includes(parsedUrl.protocol) || imageUrl.trim().length > 500) {
@@ -165,7 +227,11 @@ export function ProductForm({
       slug: trimmedSlug,
       description: description.trim().length > 0 ? description.trim() : null,
       basePriceCents: cents,
-      imageUrl: imageUrl.trim().length > 0 ? imageUrl.trim() : null,
+      imageUrl: compressedFile
+        ? (initial?.imageUrl ?? null)
+        : imageUrl.trim().length > 0
+          ? imageUrl.trim()
+          : null,
       displayOrder: order,
       isAvailable,
       isActive,
@@ -173,7 +239,7 @@ export function ProductForm({
 
     if (initial) {
       setLocalError(null);
-      onSubmit(base);
+      onSubmit(base, compressedFile);
       return;
     }
 
@@ -218,7 +284,7 @@ export function ProductForm({
     }
 
     setLocalError(null);
-    onSubmit({ ...base, optionGroups });
+    onSubmit({ ...base, optionGroups }, compressedFile);
   };
 
   return (
@@ -286,16 +352,86 @@ export function ProductForm({
           />
         </Field>
       </div>
+      <section className="rounded-xl border border-[var(--nuna-border)] bg-white p-3">
+        <h3 className="text-sm font-bold">Foto del producto</h3>
+        <p className="mt-0.5 text-xs text-stone-600">
+          Se comprime automáticamente en tu navegador a WebP (o JPG) con un máximo de 1200 px.
+        </p>
+        <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
+          <div className="relative aspect-[4/3] w-full max-w-xs shrink-0 overflow-hidden rounded-xl border border-[var(--nuna-border)] bg-[#EADACA]">
+            {previewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={previewUrl} alt="Vista previa de la foto del producto" className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-[var(--nuna-caramel-dark)]">
+                <ImagePlus className="h-7 w-7" aria-hidden="true" />
+                <span className="text-xs font-semibold">Sin foto todavía</span>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-1 flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              <label
+                htmlFor="product-image-file"
+                className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[var(--nuna-espresso)] px-3.5 py-2 text-sm font-semibold text-white hover:bg-stone-800"
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                {isCompressing ? 'Optimizando foto…' : 'Subir foto'}
+              </label>
+              <input
+                ref={imageInputRef}
+                id="product-image-file"
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={isCompressing || pending}
+                onChange={(event) => void handleImageSelect(event)}
+              />
+              {compressedFile ? (
+                <Button variant="secondary" size="sm" onClick={clearSelectedImage} disabled={pending || isCompressing}>
+                  Quitar foto seleccionada
+                </Button>
+              ) : null}
+            </div>
+            {imageInfo ? (
+              <p role="status" className="text-xs font-semibold text-green-800">
+                {imageInfo}
+              </p>
+            ) : null}
+            {imageError ? (
+              <p role="alert" className="text-xs font-medium text-[var(--nuna-danger)]">
+                {imageError}
+              </p>
+            ) : null}
+            {compressedFile ? (
+              <p className="text-xs text-stone-600">
+                Se subirá al guardar el producto: {compressedFile.name}
+              </p>
+            ) : null}
+            <details className="mt-1 rounded-lg border border-[var(--nuna-border)] bg-stone-50 p-2.5 text-xs">
+              <summary className="cursor-pointer font-semibold text-stone-700">
+                Usar URL de imagen externa (opcional)
+              </summary>
+              <div className="mt-2">
+                <label htmlFor="product-image" className="mb-1 block font-semibold text-stone-700">
+                  URL de imagen
+                </label>
+                <input
+                  id="product-image"
+                  className={inputClasses}
+                  value={imageUrl}
+                  maxLength={500}
+                  placeholder="https://..."
+                  onChange={(event) => setImageUrl(event.target.value)}
+                />
+                <p className="mt-1 text-stone-600">Debe empezar con http:// o https://.</p>
+              </div>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="URL de imagen (opcional)" htmlFor="product-image" hint="Debe empezar con http:// o https://">
-          <input
-            id="product-image"
-            className={inputClasses}
-            value={imageUrl}
-            maxLength={500}
-            onChange={(event) => setImageUrl(event.target.value)}
-          />
-        </Field>
         <Field label="Orden de visualización" htmlFor="product-order" required>
           <input
             id="product-order"

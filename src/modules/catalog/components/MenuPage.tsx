@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/Button';
 import { useMenu } from '../catalog.hooks';
 import type { PublicProduct } from '../catalog.types';
 import { StoreHeader } from './StoreHeader';
-import { StoreStatusBanner } from './StoreStatusBanner';
+import { HeroSection } from './HeroSection';
+import { StoreFooter } from './StoreFooter';
 import { CategoryTabs } from './CategoryTabs';
 import { SearchBar } from './SearchBar';
 import { ProductCard } from './ProductCard';
@@ -56,38 +57,64 @@ export function MenuPage() {
   };
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh bg-[var(--nuna-cream)]">
       <StoreHeader cartCount={cartCount} onOpenCart={() => setCartOpen(true)} />
-      <main id="contenido" className="mx-auto flex max-w-5xl flex-col gap-5 px-4 py-5">
+      <main
+        id="contenido"
+        className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pb-10 pt-5 sm:px-6 sm:pt-7"
+      >
         {isLoading ? (
-          <div className="flex flex-col gap-4" aria-busy="true" aria-label={COPY.menu.loadingMenu}>
-            <Skeleton className="h-44 w-full" />
-            <Skeleton className="h-12 w-full" />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Skeleton className="h-64 w-full" />
-              <Skeleton className="h-64 w-full" />
-              <Skeleton className="h-64 w-full" />
+          <div className="flex flex-col gap-6" aria-busy="true" aria-label={COPY.menu.loadingMenu}>
+            <Skeleton className="h-72 w-full rounded-3xl sm:h-96" />
+            <div className="flex flex-col gap-3">
+              <Skeleton className="h-12 w-full rounded-full" />
+              <div className="flex gap-2">
+                <Skeleton className="h-10 w-24 rounded-full" />
+                <Skeleton className="h-10 w-28 rounded-full" />
+                <Skeleton className="h-10 w-24 rounded-full" />
+              </div>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <Skeleton className="h-80 w-full rounded-2xl" />
+              <Skeleton className="h-80 w-full rounded-2xl" />
+              <Skeleton className="h-80 w-full rounded-2xl" />
             </div>
           </div>
         ) : isError || !data ? (
-          <div>
+          <div className="rounded-2xl border border-[var(--nuna-border)] bg-white/70 px-5 py-8">
             <p className="mb-3 text-sm text-stone-700">{COPY.menu.menuError}</p>
             <ErrorState message={COPY.menu.menuError} onRetry={() => void refetch()} />
           </div>
         ) : (
           <>
-            <StoreStatusBanner store={data.store} />
-            <div className="flex flex-col gap-3">
+            <HeroSection store={data.store} />
+
+            <section id="menu" aria-labelledby="menu-title" className="scroll-mt-24 flex flex-col gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--nuna-caramel-dark)]">
+                  Menú
+                </p>
+                <h2
+                  id="menu-title"
+                  className="mt-1 font-serif text-3xl font-bold tracking-tight text-[var(--nuna-espresso)] sm:text-4xl"
+                >
+                  Elige tu favorito
+                </h2>
+              </div>
               <SearchBar value={search} onChange={setSearch} />
               <CategoryTabs
                 categories={data.categories}
                 selected={categoryId}
                 onSelect={setCategoryId}
               />
-            </div>
+            </section>
 
             {cartNotice ? (
-              <p role="status" aria-live="polite" className="rounded-lg bg-green-50 px-4 py-2 text-sm text-green-900">
+              <p
+                role="status"
+                aria-live="polite"
+                className="rounded-full border border-[#C68B59]/30 bg-[#2A1A14] px-4 py-2 text-sm font-medium text-[#FAF6F1] shadow-sm"
+              >
                 {cartNotice}
               </p>
             ) : null}
@@ -95,6 +122,7 @@ export function MenuPage() {
             {!hasResults ? (
               <EmptyState
                 title={COPY.menu.emptySearch}
+                description="Prueba con otro nombre o revisa todas las categorías."
                 action={
                   <Button
                     variant="secondary"
@@ -109,14 +137,23 @@ export function MenuPage() {
                 }
               />
             ) : (
-              <div className="flex flex-col gap-8">
+              <div className="flex flex-col gap-10">
                 {filteredCategories.map((category) =>
                   category.products.length === 0 ? null : (
                     <section key={category.id} aria-labelledby={`category-${category.id}`}>
-                      <h2 id={`category-${category.id}`} className="mb-3 text-xl font-bold">
-                        {category.name}
-                      </h2>
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="mb-4 flex items-end justify-between gap-3">
+                        <h2
+                          id={`category-${category.id}`}
+                          className="font-serif text-2xl font-bold tracking-tight text-[var(--nuna-espresso)]"
+                        >
+                          {category.name}
+                        </h2>
+                        <span className="text-xs font-medium text-stone-500">
+                          {category.products.length}{' '}
+                          {category.products.length === 1 ? 'opción' : 'opciones'}
+                        </span>
+                      </div>
+                      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                         {category.products.map((product) => (
                           <ProductCard
                             key={product.id}
@@ -133,6 +170,8 @@ export function MenuPage() {
           </>
         )}
       </main>
+
+      <StoreFooter store={data?.store ?? null} />
 
       <ProductDetailDialog
         product={selectedProduct}

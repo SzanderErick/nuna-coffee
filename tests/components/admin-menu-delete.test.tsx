@@ -85,6 +85,7 @@ const mocks = vi.hoisted(() => ({
   createOptionRequest: vi.fn(),
   updateOptionRequest: vi.fn(),
   updateOptionAvailabilityRequest: vi.fn(),
+  uploadProductImageRequest: vi.fn(),
 }));
 
 vi.mock('@/modules/admin-menu/admin-menu.hooks', () => ({
@@ -112,6 +113,7 @@ vi.mock('@/modules/admin-menu/admin-menu.api', () => ({
   createOptionRequest: mocks.createOptionRequest,
   updateOptionRequest: mocks.updateOptionRequest,
   updateOptionAvailabilityRequest: mocks.updateOptionAvailabilityRequest,
+  uploadProductImageRequest: mocks.uploadProductImageRequest,
 }));
 
 import { AdminMenuPage } from '@/modules/admin-menu/components/AdminMenuPage';

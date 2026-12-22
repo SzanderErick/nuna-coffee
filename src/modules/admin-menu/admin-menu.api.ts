@@ -95,3 +95,15 @@ export function updateOptionAvailabilityRequest(
     isAvailable,
   });
 }
+
+export async function uploadProductImageRequest(
+  productId: string,
+  file: File,
+): Promise<AdminProduct> {
+  const form = new FormData();
+  form.append('file', file);
+  return apiFetch<AdminProduct>(`/api/admin/products/${encodeURIComponent(productId)}/image`, {
+    method: 'POST',
+    body: form,
+  });
+}

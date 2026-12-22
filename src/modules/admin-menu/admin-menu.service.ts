@@ -6,6 +6,13 @@ import {
   assertValidOptionGroupRules,
 } from '@/lib/domain/menu-rules';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import {
+  deleteProductImageByUrl,
+  deleteStorageObject,
+  PRODUCT_IMAGES_BUCKET,
+  uploadProductImage,
+  validateImageFile,
+} from '@/lib/supabase/storage';
 import type { CategoryRow, OptionGroupRow, OptionRow, ProductRow, SelectionType } from '@/lib/supabase/types';
 import type {
   AdminCategory,
@@ -400,12 +407,45 @@ export async function updateProduct(productId: string, input: ProductUpdateInput
 }
 
 export async function deleteProduct(productId: string): Promise<DeleteResponse> {
-  await fetchProductRow(productId);
+  const existing = await fetchProductRow(productId);
   const supabase = getSupabaseAdmin();
   // option_groups/options cascade; historical order_items keep snapshots via ON DELETE SET NULL.
   const { error } = await supabase.from('products').delete().eq('id', productId);
   if (error) throw new AppError('INTERNAL_ERROR');
+  // Best-effort cleanup of the uploaded image; never blocks deletion.
+  await deleteProductImageByUrl(existing.image_url);
   return { id: productId, deleted: true };
+}
+
+/**
+ * Uploads a client-compressed product image to the public `product-images`
+ * bucket, updates products.image_url, and best-effort removes the previous
+ * uploaded image when it belonged to our bucket.
+ */
+export async function updateProductImage(
+  productId: string,
+  file: File | null,
+  imageId: string,
+): Promise<AdminProduct> {
+  if (!file) throw new AppError('PROOF_INVALID');
+  const existing = await fetchProductRow(productId);
+  const validated = validateImageFile(file, true);
+  const { path, publicUrl } = await uploadProductImage(productId, imageId, file, validated);
+  const supabase = getSupabaseAdmin();
+  const { error } = await supabase
+    .from('products')
+    .update({ image_url: publicUrl })
+    .eq('id', productId)
+    .select('id')
+    .single();
+  if (error) {
+    await deleteStorageObject(PRODUCT_IMAGES_BUCKET, path);
+    throw new AppError('INTERNAL_ERROR');
+  }
+  if (existing.image_url && existing.image_url !== publicUrl) {
+    await deleteProductImageByUrl(existing.image_url);
+  }
+  return fetchAdminProduct(productId);
 }
 
 export async function updateProductAvailability(

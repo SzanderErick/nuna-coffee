@@ -22,7 +22,9 @@ export async function expectNoCriticalAxeViolations(page: Page): Promise<void> {
 export async function gotoMenu(page: Page): Promise<void> {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Nuna Coffee' }).first()).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Café de especialidad en el corazón de Potosí' }),
+  ).toBeVisible();
 }
 
 export async function loginAdmin(page: Page): Promise<void> {

@@ -1,12 +1,18 @@
 @import 'tailwindcss';
 
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, 'Times New Roman', serif;
+}
+
 :root {
-  --nuna-espresso: #2b1a12;
-  --nuna-cream: #fff8ee;
-  --nuna-caramel: #b45309;
-  --nuna-caramel-dark: #92400e;
-  --nuna-sage: #3f6212;
-  --nuna-border: #e7d8c9;
+  --nuna-espresso: #2a1a14;
+  --nuna-espresso-soft: #3b231a;
+  --nuna-cream: #faf6f1;
+  --nuna-caramel: #c68b59;
+  --nuna-caramel-dark: #8a5a36;
+  --nuna-border: #e9ddd0;
   --nuna-danger: #b91c1c;
   --nuna-focus: #1d4ed8;
 }
@@ -18,9 +24,15 @@ html {
 body {
   background: var(--nuna-cream);
   color: var(--nuna-espresso);
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
+  font-family: var(--font-sans);
   min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+.font-serif {
+  font-family: var(--font-serif);
 }
 
 :focus-visible {
