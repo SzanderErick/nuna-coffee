@@ -7,7 +7,7 @@ export function StatusTimeline({ events }: { events: OrderStatusEventPublic[] })
   return (
     <section
       aria-labelledby="timeline-title"
-      className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5"
+      className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 shadow-sm sm:p-5"
     >
       <h2 id="timeline-title" className="text-lg font-bold">
         Historial del pedido

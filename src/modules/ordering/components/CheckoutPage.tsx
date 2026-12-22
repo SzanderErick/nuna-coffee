@@ -105,7 +105,7 @@ export function CheckoutPage() {
               />
             </div>
             <aside className="order-first lg:order-last">
-              <div className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm">
+              <div className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 shadow-sm">
                 <h2 className="text-base font-bold">Resumen</h2>
                 <ul className="mt-3 flex flex-col gap-2 text-sm">
                   {lines.map((line) => (

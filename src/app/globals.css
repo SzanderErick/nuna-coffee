@@ -9,10 +9,13 @@
 :root {
   --nuna-espresso: #2a1a14;
   --nuna-espresso-soft: #3b231a;
-  --nuna-cream: #faf6f1;
+  --bg-canvas: #efe6da;
+  --surface: #f6efe6;
+  --surface-muted: #e6d8c7;
+  --nuna-cream: #efe6da;
   --nuna-caramel: #c68b59;
-  --nuna-caramel-dark: #8a5a36;
-  --nuna-border: #e9ddd0;
+  --nuna-caramel-dark: #7c4f2f;
+  --nuna-border: #d6c3ae;
   --nuna-danger: #b91c1c;
   --nuna-focus: #1d4ed8;
 }
@@ -22,7 +25,7 @@ html {
 }
 
 body {
-  background: var(--nuna-cream);
+  background: var(--bg-canvas);
   color: var(--nuna-espresso);
   font-family: var(--font-sans);
   min-height: 100dvh;

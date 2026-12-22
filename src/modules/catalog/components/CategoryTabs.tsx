@@ -34,7 +34,7 @@ export function CategoryTabs({
             className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-all duration-200 ease-out ${
               active
                 ? 'scale-[1.02] border-[#2A1A14] bg-[#2A1A14] text-[#FAF6F1] shadow-md'
-                : 'border-[var(--nuna-border)] bg-white/80 text-[#2A1A14] hover:border-[#C68B59] hover:bg-white'
+                : 'border-[var(--nuna-border)] bg-[#F6EFE6] text-[#2A1A14] hover:border-[#C68B59] hover:bg-[#E6D8C7]'
             }`}
           >
             {tab.name}

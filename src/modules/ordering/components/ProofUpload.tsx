@@ -16,7 +16,7 @@ export function ProofUpload({
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor="payment-proof"
-        className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--nuna-caramel-dark)] bg-white px-4 py-3 text-sm font-bold text-[var(--nuna-caramel-dark)] hover:bg-amber-50"
+        className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[var(--nuna-caramel-dark)] bg-[#F6EFE6] px-4 py-3 text-sm font-bold text-[var(--nuna-caramel-dark)] hover:bg-[#E6D8C7]"
       >
         <Upload className="h-4 w-4" aria-hidden="true" />
         {COPY.checkout.qrSendProof}

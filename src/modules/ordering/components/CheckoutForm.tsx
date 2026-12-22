@@ -199,7 +199,7 @@ export function CheckoutForm({
         </div>
       ) : null}
 
-      <section className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 sm:p-5">
+      <section className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 sm:p-5">
         <h2 className="mb-4 text-lg font-bold">Tus datos</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={COPY.checkout.fullName} htmlFor="customerName" error={errors.customerName?.message} required>
@@ -240,8 +240,8 @@ export function CheckoutForm({
             <label
               className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm ${
                 fulfillmentType === 'PICKUP'
-                  ? 'border-[var(--nuna-espresso)] bg-stone-50'
-                  : 'border-[var(--nuna-border)] bg-white'
+                  ? 'border-[var(--nuna-espresso)] bg-[#E6D8C7]'
+                  : 'border-[var(--nuna-border)] bg-[#F6EFE6]'
               }`}
             >
               <input type="radio" value="PICKUP" className="h-4 w-4" {...register('fulfillmentType')} />
@@ -250,8 +250,8 @@ export function CheckoutForm({
             <label
               className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm ${
                 fulfillmentType === 'DELIVERY'
-                  ? 'border-[var(--nuna-espresso)] bg-stone-50'
-                  : 'border-[var(--nuna-border)] bg-white'
+                  ? 'border-[var(--nuna-espresso)] bg-[#E6D8C7]'
+                  : 'border-[var(--nuna-border)] bg-[#F6EFE6]'
               } ${store.deliveryEnabled ? '' : 'cursor-not-allowed opacity-55'}`}
             >
               <input
@@ -312,7 +312,7 @@ export function CheckoutForm({
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 sm:p-5">
+      <section className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 sm:p-5">
         <h2 className="mb-3 text-lg font-bold">Productos del pedido</h2>
         <ul className="flex flex-col gap-3">
           {lines.map((line) => (
@@ -351,7 +351,7 @@ export function CheckoutForm({
         </p>
       </section>
 
-      <section className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 sm:p-5">
+      <section className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 sm:p-5">
         <PaymentMethodSelector
           value={paymentMethod}
           qrAvailable={qrAvailable}

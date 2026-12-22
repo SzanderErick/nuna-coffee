@@ -81,7 +81,7 @@ export function MenuPage() {
             </div>
           </div>
         ) : isError || !data ? (
-          <div className="rounded-2xl border border-[var(--nuna-border)] bg-white/70 px-5 py-8">
+          <div className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] px-5 py-8">
             <p className="mb-3 text-sm text-stone-700">{COPY.menu.menuError}</p>
             <ErrorState message={COPY.menu.menuError} onRetry={() => void refetch()} />
           </div>

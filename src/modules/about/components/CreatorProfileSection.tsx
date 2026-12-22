@@ -6,7 +6,7 @@ export function CreatorProfileSection({ creator }: { creator: CreatorProfileDto 
   const name = creator?.name || 'Equipo Nuna Coffee';
   const bio = creator?.bio || COPY.about.creatorFallbackBio;
   return (
-    <section aria-labelledby="creator-title" className="rounded-2xl border border-[var(--nuna-border)] bg-white p-5 shadow-sm">
+    <section aria-labelledby="creator-title" className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-5 shadow-sm">
       <div className="flex items-center gap-2">
         <Heart className="h-5 w-5 text-[var(--nuna-caramel-dark)]" aria-hidden="true" />
         <h2 id="creator-title" className="text-xl font-bold">

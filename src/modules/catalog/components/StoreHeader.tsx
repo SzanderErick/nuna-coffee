@@ -12,7 +12,7 @@ export function StoreHeader({
   onOpenCart?: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--nuna-border)]/80 bg-[#FAF6F1]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-[var(--nuna-border)]/80 bg-[#EFE6DA]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#2A1A14] text-[#C68B59] shadow-sm">
@@ -31,19 +31,19 @@ export function StoreHeader({
         <nav aria-label="Navegación principal" className="flex items-center gap-0.5 sm:gap-2">
           <Link
             href="/"
-            className="rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-white/80 sm:px-3 sm:text-sm"
+            className="rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-[#F6EFE6] sm:px-3 sm:text-sm"
           >
             {COPY.nav.menu}
           </Link>
           <Link
             href="/nosotros"
-            className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-white/80 sm:px-3 sm:text-sm"
+            className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-[#F6EFE6] sm:px-3 sm:text-sm"
           >
             {COPY.nav.about}
           </Link>
           <Link
             href="/mis-pedidos"
-            className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-white/80 sm:px-3 sm:text-sm"
+            className="inline-flex rounded-full px-2 py-2 text-xs font-semibold text-[#2A1A14] transition hover:bg-[#F6EFE6] sm:px-3 sm:text-sm"
           >
             Mis pedidos
           </Link>

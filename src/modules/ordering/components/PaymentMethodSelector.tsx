@@ -21,8 +21,8 @@ export function PaymentMethodSelector({
         <label
           className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm ${
             value === 'CASH_ON_PICKUP'
-              ? 'border-[var(--nuna-espresso)] bg-stone-50'
-              : 'border-[var(--nuna-border)] bg-white'
+              ? 'border-[var(--nuna-espresso)] bg-[#E6D8C7]'
+              : 'border-[var(--nuna-border)] bg-[#F6EFE6]'
           }`}
         >
           <input
@@ -39,8 +39,8 @@ export function PaymentMethodSelector({
         <label
           className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm ${
             value === 'QR'
-              ? 'border-[var(--nuna-espresso)] bg-stone-50'
-              : 'border-[var(--nuna-border)] bg-white'
+              ? 'border-[var(--nuna-espresso)] bg-[#E6D8C7]'
+              : 'border-[var(--nuna-border)] bg-[#F6EFE6]'
           } ${qrAvailable ? '' : 'cursor-not-allowed opacity-60'}`}
         >
           <input

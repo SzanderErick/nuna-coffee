@@ -19,7 +19,7 @@ export function CartLineItem({
   onRemove: () => void;
 }) {
   return (
-    <li className="rounded-xl border border-[var(--nuna-border)] bg-white p-3">
+    <li className="rounded-xl border border-[var(--nuna-border)] bg-[#F6EFE6] p-3">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="text-sm font-bold">{line.productName}</p>

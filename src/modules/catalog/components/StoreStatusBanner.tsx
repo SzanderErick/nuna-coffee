@@ -9,7 +9,7 @@ export function StoreStatusBanner({ store }: { store: PublicStoreStatus }) {
   const contactUrl = buildStoreContactWhatsAppUrl(store.whatsappNumber);
   const open = store.isOpenNow;
   return (
-    <section aria-label="Información de la tienda" className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5">
+    <section aria-label="Información de la tienda" className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={open ? 'success' : 'danger'}>
           <span className="mr-1 inline-block h-2 w-2 rounded-full bg-current" aria-hidden="true" />

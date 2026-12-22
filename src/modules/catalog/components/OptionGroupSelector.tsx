@@ -30,7 +30,7 @@ export function OptionGroupSelector({
   };
 
   return (
-    <fieldset className="rounded-xl border border-[var(--nuna-border)] bg-white p-3">
+    <fieldset className="rounded-xl border border-[var(--nuna-border)] bg-[#F6EFE6] p-3">
       <legend className="flex flex-wrap items-center gap-2 px-1 text-sm font-bold text-[var(--nuna-espresso)]">
         {group.name}
         {group.isRequired ? <Badge tone="warning">{COPY.menu.required}</Badge> : null}
@@ -53,8 +53,8 @@ export function OptionGroupSelector({
               key={option.id}
               className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm ${
                 checked
-                  ? 'border-[var(--nuna-espresso)] bg-stone-50'
-                  : 'border-[var(--nuna-border)] bg-white'
+                  ? 'border-[var(--nuna-espresso)] bg-[#E6D8C7]'
+                  : 'border-[var(--nuna-border)] bg-[#F6EFE6]'
               } ${disabled ? 'cursor-not-allowed opacity-55' : ''}`}
             >
               <span className="flex items-center gap-2">

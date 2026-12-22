@@ -22,7 +22,7 @@ export function ProductCard({
   const showImage = Boolean(product.imageUrl) && !imageFailed;
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-[var(--nuna-border)] bg-white shadow-[0_2px_12px_rgba(42,26,20,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(42,26,20,0.11)]">
+    <article className="group flex flex-col overflow-hidden rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] shadow-[0_2px_12px_rgba(42,26,20,0.06)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(42,26,20,0.11)]">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EADACA]">
         {showImage && product.imageUrl ? (
           <Image
@@ -34,9 +34,9 @@ export function ProductCard({
             onError={() => setImageFailed(true)}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#F1E2D3,#E3CDB9_70%)] text-[#9C7251]">
+          <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#EFE3D4,#DFCBB6_72%)] text-[#9C7251]">
             <div className="flex flex-col items-center gap-2">
-              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#C68B59]/30 bg-white/35">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#C68B59]/30 bg-[#F6EFE6]/55">
                 <Coffee className="h-6 w-6" aria-hidden="true" />
               </span>
               <span className="font-serif text-sm font-semibold text-[#8A5A36]">Nuna Coffee</span>

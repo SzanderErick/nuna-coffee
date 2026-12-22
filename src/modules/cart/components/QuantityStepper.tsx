@@ -16,7 +16,7 @@ export function QuantityStepper({
   label: string;
 }) {
   return (
-    <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--nuna-border)] bg-white p-1" role="group" aria-label={`${COPY.cart.quantity}: ${label}`}>
+    <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--nuna-border)] bg-[#F6EFE6] p-1" role="group" aria-label={`${COPY.cart.quantity}: ${label}`}>
       <button
         type="button"
         onClick={onDecrement}

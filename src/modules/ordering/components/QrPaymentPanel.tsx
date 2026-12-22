@@ -20,7 +20,7 @@ export function QrPaymentPanel({
   return (
     <section
       aria-labelledby="qr-payment-title"
-      className="flex flex-col gap-3 rounded-xl border border-[var(--nuna-border)] bg-white p-4"
+      className="flex flex-col gap-3 rounded-xl border border-[var(--nuna-border)] bg-[#F6EFE6] p-4"
     >
       <div>
         <h3 id="qr-payment-title" className="text-base font-bold">
@@ -29,7 +29,7 @@ export function QrPaymentPanel({
         <p className="mt-0.5 text-xs text-stone-600">{COPY.checkout.qrScanHint}</p>
       </div>
       {qrImageUrl ? (
-        <div className="flex flex-col items-center gap-2 rounded-lg bg-stone-50 p-3">
+        <div className="flex flex-col items-center gap-2 rounded-lg bg-[#E6D8C7]/55 p-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={qrImageUrl}

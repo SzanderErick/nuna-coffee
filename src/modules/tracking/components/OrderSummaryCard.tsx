@@ -9,7 +9,7 @@ export function OrderSummaryCard({ order }: { order: OrderPublic }) {
   return (
     <section
       aria-labelledby="order-summary-title"
-      className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5"
+      className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 shadow-sm sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -27,7 +27,7 @@ export function OrderSummaryCard({ order }: { order: OrderPublic }) {
       </div>
 
       <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-        <div className="rounded-xl bg-stone-50 p-3">
+        <div className="rounded-xl bg-[#E6D8C7]/55 p-3">
           <dt className="text-xs font-semibold uppercase tracking-wide text-stone-600">
             {COPY.confirmation.fulfillment}
           </dt>
@@ -40,7 +40,7 @@ export function OrderSummaryCard({ order }: { order: OrderPublic }) {
             )}
           </dd>
         </div>
-        <div className="rounded-xl bg-stone-50 p-3">
+        <div className="rounded-xl bg-[#E6D8C7]/55 p-3">
           <dt className="text-xs font-semibold uppercase tracking-wide text-stone-600">
             Creado
           </dt>

@@ -37,4 +37,4 @@ export function Field({
 }
 
 export const inputClasses =
-  'w-full rounded-lg border border-[var(--nuna-border)] bg-white px-3 py-2.5 text-sm text-[var(--nuna-espresso)] placeholder:text-stone-400';
+  'w-full rounded-lg border border-[var(--nuna-border)] bg-[#F6EFE6] px-3 py-2.5 text-sm text-[var(--nuna-espresso)] placeholder:text-stone-400';

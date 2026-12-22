@@ -71,7 +71,7 @@ export function MyOrdersPage() {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Buscar por número de pedido o código de seguimiento"
-                className="w-full rounded-full border border-[var(--nuna-border)] bg-white py-3 pl-11 pr-4 text-sm text-[#2A1A14] shadow-sm placeholder:text-stone-400 focus:border-[#C68B59] focus:outline-none"
+                className="w-full rounded-full border border-[var(--nuna-border)] bg-[#F6EFE6] py-3 pl-11 pr-4 text-sm text-[#2A1A14] shadow-sm placeholder:text-stone-400 focus:border-[#C68B59] focus:outline-none"
               />
             </div>
             {isTokenQuery ? (
@@ -120,7 +120,7 @@ export function MyOrdersPage() {
             {filtered.map((order) => (
               <li
                 key={order.orderNumber}
-                className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5"
+                className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 shadow-sm sm:p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>

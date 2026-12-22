@@ -25,7 +25,7 @@ export function AboutPage() {
           <p className="mt-1 text-base text-stone-700">{COPY.about.subtitle}</p>
         </header>
 
-        <section aria-labelledby="story-title" className="rounded-2xl border border-[var(--nuna-border)] bg-white p-5 shadow-sm">
+        <section aria-labelledby="story-title" className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-5 shadow-sm">
           <h2 id="story-title" className="text-xl font-bold">
             {COPY.about.storyTitle}
           </h2>
@@ -42,7 +42,7 @@ export function AboutPage() {
         ) : (
           <>
             <CreatorProfileSection creator={store.creator} />
-            <section aria-labelledby="visit-title" className="rounded-2xl border border-[var(--nuna-border)] bg-white p-5 shadow-sm">
+            <section aria-labelledby="visit-title" className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-5 shadow-sm">
               <h2 id="visit-title" className="text-xl font-bold">
                 {COPY.about.visitTitle}
               </h2>

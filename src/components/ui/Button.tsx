@@ -14,7 +14,7 @@ const VARIANTS: Record<Variant, string> = {
   primary:
     'bg-[var(--nuna-espresso)] text-white hover:bg-stone-800 disabled:bg-stone-400 disabled:text-stone-100',
   secondary:
-    'bg-white text-[var(--nuna-espresso)] border border-[var(--nuna-border)] hover:bg-stone-50 disabled:opacity-50',
+    'bg-[#F6EFE6] text-[var(--nuna-espresso)] border border-[var(--nuna-border)] hover:bg-[#E6D8C7] disabled:opacity-50',
   ghost: 'bg-transparent text-[var(--nuna-espresso)] hover:bg-stone-100 disabled:opacity-50',
   danger: 'bg-[var(--nuna-danger)] text-white hover:bg-red-800 disabled:opacity-50',
 };

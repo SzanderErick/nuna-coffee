@@ -101,7 +101,7 @@ export function TrackingPage({ trackingToken }: { trackingToken: string }) {
 
             <section
               aria-labelledby="current-status-title"
-              className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5"
+              className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 shadow-sm sm:p-5"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -146,7 +146,7 @@ export function TrackingPage({ trackingToken }: { trackingToken: string }) {
             {trackingWhatsappUrl ? (
               <section
                 aria-labelledby="tracking-whatsapp-title"
-                className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5"
+                className="rounded-2xl border border-[#D6C3AE] bg-[#F6EFE6] p-4 shadow-sm sm:p-5"
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
