@@ -29,6 +29,8 @@ export interface OrderStatusEventPublic {
 export interface OrderPublic {
   id: string;
   orderNumber: string;
+  customerName: string;
+  storeWhatsappNumber: string;
   status: 'RECEIVED' | 'PREPARING' | 'READY' | 'COMPLETED' | 'CANCELLED';
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;

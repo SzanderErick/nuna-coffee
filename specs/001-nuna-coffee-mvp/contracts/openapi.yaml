@@ -226,8 +226,9 @@ paths:
       summary: Track an order by private token
       description: |
         Public read-only tracking. Unknown or malformed tokens return `404 ORDER_NOT_FOUND` with no
-        partial data. Excludes customer name/phone, proof path/URL, admin actor identities, and webhook
-        data. Rate limit: 60 requests/minute/IP.
+        partial data. Includes `customerName` and `storeWhatsappNumber` (from store_settings) so the
+        tracking page can offer a prefilled WhatsApp contact button; excludes customer phone, proof
+        path/URL, admin actor identities, and webhook data. Rate limit: 60 requests/minute/IP.
       parameters:
         - name: trackingToken
           in: path
@@ -1822,6 +1823,8 @@ components:
       required:
         - id
         - orderNumber
+        - customerName
+        - storeWhatsappNumber
         - status
         - paymentMethod
         - paymentStatus
@@ -1842,6 +1845,13 @@ components:
           type: string
         orderNumber:
           $ref: "#/components/schemas/OrderNumber"
+        customerName:
+          type: string
+          minLength: 2
+          maxLength: 60
+        storeWhatsappNumber:
+          type: string
+          pattern: "^\\+591\\d{7,8}$"
         status:
           $ref: "#/components/schemas/OrderStatus"
         paymentMethod:

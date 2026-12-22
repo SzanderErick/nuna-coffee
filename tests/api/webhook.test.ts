@@ -24,13 +24,30 @@ describe('Make webhook sender', () => {
     expect(JSON.parse(String(init.body))).toMatchObject({ event: 'order.created' });
   });
 
-  it('returns failed for non-2xx without throwing', async () => {
+  it('returns failed and logs a clear console.error for non-2xx without throwing', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const fetchImpl = vi.fn().mockResolvedValue(new Response('error', { status: 500 }));
-    const outcome = await sendMakeWebhook({}, { url: 'https://make.example/hook', fetchImpl: fetchImpl as unknown as typeof fetch });
+    const outcome = await sendMakeWebhook(
+      {},
+      {
+        url: 'https://make.example/hook',
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        orderId: 'order-1',
+        orderNumber: 'N-20261222-001',
+      },
+    );
     expect(outcome).toBe('failed');
+    const logged = errorSpy.mock.calls
+      .map((args) => args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '))
+      .join('\n');
+    expect(logged).toContain('[make-webhook] Make respondió con error');
+    expect(logged).toContain('N-20261222-001');
+    expect(logged).not.toContain('https://make.example/hook');
+    errorSpy.mockRestore();
   });
 
-  it('aborts a hanging webhook after the timeout and never throws', async () => {
+  it('aborts a hanging webhook after the timeout, logs console.error, and never throws', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const fetchImpl = vi.fn((_url: string, init?: RequestInit) => {
       return new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => {
@@ -47,5 +64,12 @@ describe('Make webhook sender', () => {
     );
     expect(outcome).toBe('failed');
     expect(Date.now() - started).toBeLessThan(1000);
+    const logged = errorSpy.mock.calls
+      .map((args) => args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '))
+      .join('\n');
+    expect(logged).toContain('[make-webhook] No se pudo enviar el webhook a Make');
+    expect(logged).toContain('timeout');
+    expect(logged).not.toContain('https://make.example/hook');
+    errorSpy.mockRestore();
   });
 });

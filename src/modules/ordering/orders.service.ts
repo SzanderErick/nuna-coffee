@@ -32,6 +32,7 @@ import {
   fetchStoreSettingsForOrder,
 } from './orders.repository';
 import { toOrderPublic } from './order.mappers';
+import { buildMakeWebhookPayload } from './make-webhook-payload';
 import { TRACKING_TOKEN_REGEX } from '@/lib/domain/ids';
 
 export interface CreateOrderInput {
@@ -366,42 +367,40 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderCreated
     proofPath && payload.paymentMethod === 'QR'
       ? await createProofSignedUrl(proofPath, 86400)
       : null;
-  const webhookPayload = {
-    event: 'order.created',
-    sentAt: new Date().toISOString(),
-    order: {
-      id: orderId,
-      orderNumber: rpcResult.orderNumber,
-      createdAt: rpcResult.createdAt,
-      status: 'RECEIVED',
-      paymentMethod: payload.paymentMethod,
-      paymentStatus,
-      fulfillmentType: payload.fulfillmentType,
-      pickupTime,
-      deliveryReference,
-      notes,
-      customerName,
-      customerPhone,
-      subtotalCents,
-      totalCents,
-      currency: 'BOB',
-      items: snapshots.map((item) => ({
-        productName: item.productName,
-        quantity: item.quantity,
-        unitPriceCents: item.unitPriceCents,
-        lineTotalCents: item.lineTotalCents,
-        notes: item.notes,
-        options: item.options.map((option) => ({
-          optionName: option.optionName,
-          priceDeltaCents: option.priceDeltaCents,
-        })),
+  const webhookPayload = buildMakeWebhookPayload({
+    orderId,
+    orderNumber: rpcResult.orderNumber,
+    createdAt: rpcResult.createdAt,
+    status: 'RECEIVED',
+    paymentMethod: payload.paymentMethod,
+    paymentStatus,
+    fulfillmentType: payload.fulfillmentType,
+    pickupTime,
+    deliveryReference,
+    notes,
+    customerName,
+    customerPhone,
+    subtotalCents,
+    totalCents,
+    currency: 'BOB',
+    items: snapshots.map((item) => ({
+      productName: item.productName,
+      quantity: item.quantity,
+      unitPriceCents: item.unitPriceCents,
+      lineTotalCents: item.lineTotalCents,
+      notes: item.notes,
+      options: item.options.map((option) => ({
+        optionName: option.optionName,
+        priceDeltaCents: option.priceDeltaCents,
       })),
-      trackingUrl,
-      whatsappUrl,
-      hasPaymentProof: Boolean(proofPath),
-      paymentProofUrl: proofUrlForWebhook,
-    },
-  };
+    })),
+    trackingUrl,
+    whatsappUrl,
+    hasPaymentProof: Boolean(proofPath),
+    paymentProofUrl: proofUrlForWebhook,
+  });
+  // Awaited before returning so Vercel serverless does not cut the fetch short.
+  // sendMakeWebhook catches all errors internally and never throws.
   await sendMakeWebhook(webhookPayload, {
     ...input.webhook,
     orderId,
@@ -423,8 +422,17 @@ export async function getOrderByTrackingToken(token: string): Promise<OrderPubli
   }
   if (!order) throw new AppError('ORDER_NOT_FOUND');
   try {
-    const children = await fetchOrderChildren(order.id);
-    return toOrderPublic(order, children.items, children.optionsByItem, children.events);
+    const [children, settings] = await Promise.all([
+      fetchOrderChildren(order.id),
+      fetchStoreSettingsForOrder(),
+    ]);
+    return toOrderPublic(
+      order,
+      children.items,
+      children.optionsByItem,
+      children.events,
+      settings.whatsapp_number,
+    );
   } catch {
     throw new AppError('INTERNAL_ERROR');
   }

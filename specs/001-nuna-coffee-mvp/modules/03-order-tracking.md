@@ -58,10 +58,9 @@ state + retry notice; verify polling stops on terminal status; run axe/keyboard 
 - New order timeline always includes the initial `null → RECEIVED` event.
 - Multiple transitions between polls → next poll returns latest status plus full ordered timeline.
 - Page open across midnight/business-day rollover → timestamps still render in `America/La_Paz`.
-- Payment proof URL, customer phone/name, admin email/id, webhook data MUST NOT be in the public
-  tracking response; only `hasPaymentProof` boolean may be exposed? **Resolution**: public tracking
-  exposes `paymentStatus` only (no proof flag/URL/customer data); `OrderPublic` includes no
-  customer name/phone.
+- Payment proof URL, customer phone, admin email/id, and webhook data MUST NOT be in the public
+  tracking response. `OrderPublic` exposes only `customerName` and `storeWhatsappNumber` to build
+  the prefilled WhatsApp contact button (plus the public status/payment/snapshot fields).
 - Clipboard permission denied → tracking link remains selectable with visible fallback message.
 - Page hidden/inactive tab → polling pauses/refetches on visibility/focus; still updates within 10 s
   when active.
@@ -71,11 +70,14 @@ state + retry notice; verify polling stops on terminal status; run axe/keyboard 
 ### Functional Requirements
 
 - **FR-M3-01**: `GET /api/orders/{trackingToken}` MUST return `OrderPublic` with only: `id`,
-  `orderNumber`, `status`, `paymentMethod`, `paymentStatus`, `fulfillmentType`, `pickupTime`,
+  `orderNumber`, `customerName`, `storeWhatsappNumber`, `status`, `paymentMethod`, `paymentStatus`, `fulfillmentType`, `pickupTime`,
   `deliveryReference`, `notes`, `currency`, `subtotalCents`, `totalCents`, `createdAt`, `updatedAt`,
   `statusUpdatedAt`, snapshotted items/options, and ordered public status events (`fromStatus`,
-  `toStatus`, `reason`, `createdAt`). Customer name/phone, proof path/URL, admin actor identity, and
-  webhook data MUST be excluded. Unknown/malformed tokens → `404 ORDER_NOT_FOUND` with no partial
+  `toStatus`, `reason`, `createdAt`). Customer phone, proof path/URL, admin actor identity, and
+  webhook data MUST be excluded. The tracking page MUST show a visible "Contactar por WhatsApp"
+  button using `storeWhatsappNumber` (digits only) with a prefilled message containing
+  `customerName`, `orderNumber`, product summary, and total in Bs, plus the note "Usa este botón
+  solo si tienes alguna consulta o inconveniente; todo el estado de tu pedido se actualiza aquí en vivo." Unknown/malformed tokens → `404 ORDER_NOT_FOUND` with no partial
   data.
 - **FR-M3-02**: Tracking labels MUST be es-BO: status `RECEIVED` → "Recibido", `PREPARING` → "En
   preparación", `READY` → "Listo", `COMPLETED` → "Completado", `CANCELLED` → "Cancelado"; payment

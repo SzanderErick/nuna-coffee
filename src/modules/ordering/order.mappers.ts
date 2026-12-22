@@ -42,18 +42,23 @@ export function toPublicStatusEvents(events: OrderStatusEventRow[]): OrderStatus
 }
 
 /**
- * Public tracking projection. Deliberately excludes customer name/phone,
- * payment proof path/URL, admin actor identity, and webhook data.
+ * Public tracking projection. Exposes the order's customer name (needed for
+ * the tracking WhatsApp message) and the public store WhatsApp number, while
+ * excluding customer phone, payment proof path/URL, admin actor identity, and
+ * webhook data.
  */
 export function toOrderPublic(
   order: OrderRow,
   items: OrderItemRow[],
   optionsByItem: Map<string, OrderItemOptionRow[]>,
   events: OrderStatusEventRow[],
+  storeWhatsappNumber: string,
 ): OrderPublic {
   return {
     id: order.id,
     orderNumber: order.order_number,
+    customerName: order.customer_name,
+    storeWhatsappNumber,
     status: order.status,
     paymentMethod: order.payment_method,
     paymentStatus: order.payment_status,

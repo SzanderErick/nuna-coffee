@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Copy, RefreshCw } from 'lucide-react';
+import { Copy, MessageCircle, RefreshCw } from 'lucide-react';
 import { ApiError } from '@/lib/api/client';
 import { COPY } from '@/lib/copy/es-BO';
 import { formatLocalDateTime } from '@/lib/domain/time';
+import { buildTrackingWhatsAppUrl } from '@/lib/domain/whatsapp';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -25,6 +26,14 @@ export function TrackingPage({ trackingToken }: { trackingToken: string }) {
 
   const isNotFound = error instanceof ApiError && error.status === 404;
   const isTerminal = Boolean(order && (order.status === 'COMPLETED' || order.status === 'CANCELLED'));
+  const trackingWhatsappUrl = order
+    ? buildTrackingWhatsAppUrl(order.storeWhatsappNumber, {
+        customerName: order.customerName,
+        orderNumber: order.orderNumber,
+        items: order.items,
+        totalCents: order.totalCents,
+      })
+    : null;
 
   const copyTrackingLink = async () => {
     try {
@@ -126,6 +135,34 @@ export function TrackingPage({ trackingToken }: { trackingToken: string }) {
                 </p>
               </div>
             </section>
+
+            {trackingWhatsappUrl ? (
+              <section
+                aria-labelledby="tracking-whatsapp-title"
+                className="rounded-2xl border border-[var(--nuna-border)] bg-white p-4 shadow-sm sm:p-5"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 id="tracking-whatsapp-title" className="text-base font-bold">
+                      ¿Tienes una consulta con tu pedido?
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-stone-600">
+                      Usa este botón solo si tienes alguna consulta o inconveniente; todo el estado de
+                      tu pedido se actualiza aquí en vivo.
+                    </p>
+                  </div>
+                  <a
+                    href={trackingWhatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#128C7E] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0e6b60] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C7E]"
+                  >
+                    <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                    Contactar por WhatsApp
+                  </a>
+                </div>
+              </section>
+            ) : null}
 
             <StatusTimeline events={order.statusEvents} />
             <OrderSummaryCard order={order} />

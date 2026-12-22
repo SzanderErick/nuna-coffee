@@ -46,3 +46,40 @@ export function buildWhatsAppUrl(whatsappNumber: string, message: string): strin
   const digits = toWhatsAppDigits(whatsappNumber);
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
+
+export interface TrackingWhatsAppInput {
+  customerName: string;
+  orderNumber: string;
+  items: Array<{
+    productName: string;
+    quantity: number;
+    options?: Array<{ optionName: string }>;
+  }>;
+  totalCents: number;
+}
+
+export function buildItemsSummary(
+  items: TrackingWhatsAppInput['items'],
+): string {
+  return items
+    .map((item) => {
+      const options = (item.options ?? []).map((option) => option.optionName).join(', ');
+      return `${item.quantity} × ${item.productName}${options ? ` (${options})` : ''}`;
+    })
+    .join(', ');
+}
+
+export function buildTrackingWhatsAppMessage(input: TrackingWhatsAppInput): string {
+  const itemsSummary = buildItemsSummary(input.items);
+  const totalBs = (input.totalCents / 100).toFixed(2);
+  const summaryPart = itemsSummary ? ` (${itemsSummary})` : '';
+  return `Hola, soy ${input.customerName}. Hice el pedido ${input.orderNumber}${summaryPart} por un total de ${totalBs} Bs. Te escribo porque tengo una consulta o inconveniente con mi pedido.`;
+}
+
+export function buildTrackingWhatsAppUrl(
+  whatsappNumber: string,
+  input: TrackingWhatsAppInput,
+): string {
+  const digits = toWhatsAppDigits(whatsappNumber);
+  return `https://wa.me/${digits}?text=${encodeURIComponent(buildTrackingWhatsAppMessage(input))}`;
+}

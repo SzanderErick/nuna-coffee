@@ -15,6 +15,8 @@ const mockUseOrderTracking = vi.mocked(useOrderTracking);
 const trackingOrder: OrderPublic = {
   id: '88888888-8888-4888-8888-888888888888',
   orderNumber: 'N-20261222-001',
+  customerName: 'Ana Quispe',
+  storeWhatsappNumber: '+59171234567',
   status: 'PREPARING',
   paymentMethod: 'QR',
   paymentStatus: 'PAYMENT_SUBMITTED',
@@ -89,6 +91,21 @@ describe('TrackingPage', () => {
     expect(screen.getByText(/1 × Latte/)).toBeInTheDocument();
     expect(screen.getAllByText('Bs 29.00').length).toBeGreaterThan(0);
     expect(screen.getByText('Se actualiza automáticamente cada 5 segundos.')).toBeInTheDocument();
+
+    const whatsapp = screen.getByRole('link', { name: 'Contactar por WhatsApp' });
+    expect(whatsapp).toHaveAttribute('target', '_blank');
+    const href = whatsapp.getAttribute('href') ?? '';
+    expect(href.startsWith('https://wa.me/59171234567?text=')).toBe(true);
+    const decoded = decodeURIComponent(href.split('?text=')[1] ?? '');
+    expect(decoded).toContain('Hola, soy Ana Quispe.');
+    expect(decoded).toContain('Hice el pedido N-20261222-001');
+    expect(decoded).toContain('1 × Latte (Grande)');
+    expect(decoded).toContain('por un total de 29.00 Bs.');
+    expect(
+      screen.getByText(
+        'Usa este botón solo si tienes alguna consulta o inconveniente; todo el estado de tu pedido se actualiza aquí en vivo.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows the generic not-found state for 404 errors without leaking data', () => {
@@ -115,6 +132,7 @@ describe('TrackingPage', () => {
     expect(screen.getAllByText('N-20261222-001').length).toBeGreaterThan(0);
     expect(screen.getByText('Completado')).toBeInTheDocument();
     expect(screen.getByText('Seguimiento finalizado')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Contactar por WhatsApp' })).toBeInTheDocument();
   });
 
   it('shows loading skeleton initially', () => {

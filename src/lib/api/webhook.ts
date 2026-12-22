@@ -12,9 +12,11 @@ export interface WebhookDeps {
 }
 
 /**
- * Server-only Make webhook sender. Never throws and never blocks an order outcome:
- * - empty URL in development is skipped cleanly;
- * - timeout/network/non-2xx are caught and logged without secrets.
+ * Server-only Make webhook sender. Callers MUST await this function before the
+ * serverless route responds. It never throws and never blocks an order outcome:
+ * - empty MAKE_WEBHOOK_URL in development is skipped cleanly;
+ * - timeout/network/non-2xx are caught, logged clearly with console.error for
+ *   Vercel Logs, and never break order creation.
  */
 export async function sendMakeWebhook(
   payload: Record<string, unknown>,
@@ -41,10 +43,9 @@ export async function sendMakeWebhook(
       signal: controller.signal,
     });
     if (!response.ok) {
-      logEvent('warn', 'make_webhook_failed', {
-        reason: 'non_2xx',
-        status: response.status,
+      console.error('[make-webhook] Make respondió con error', {
         ...context,
+        status: response.status,
       });
       return 'failed';
     }
@@ -52,9 +53,10 @@ export async function sendMakeWebhook(
     return 'sent';
   } catch (error) {
     const aborted = error instanceof Error && error.name === 'AbortError';
-    logEvent('warn', 'make_webhook_failed', {
-      reason: aborted ? 'timeout' : 'network_error',
+    console.error('[make-webhook] No se pudo enviar el webhook a Make', {
       ...context,
+      reason: aborted ? 'timeout' : 'network_error',
+      errorName: error instanceof Error ? error.name : 'unknown',
     });
     return 'failed';
   } finally {

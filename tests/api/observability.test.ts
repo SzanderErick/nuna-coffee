@@ -63,10 +63,15 @@ describe('structured logging and redaction', () => {
         },
       );
       expect(outcome).toBe('failed');
-      const logged = [...warn.mock.calls, ...info.mock.calls].flat().join('\n');
-      expect(logged).not.toContain('super-secret-hook');
-      expect(logged).toContain('make_webhook_failed');
+      const webhookLogged = errorSpy.mock.calls
+        .map((args) => args.map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg))).join(' '))
+        .join('\n');
+      expect(webhookLogged).toContain('[make-webhook] Make respondió con error');
+      expect(webhookLogged).toContain('N-20261222-001');
+      expect(webhookLogged).not.toContain('super-secret-hook');
+      expect(webhookLogged).not.toContain('hook.make.com');
 
+      errorSpy.mockClear();
       logEvent('error', 'test_error', {
         password: 'never-log',
         paymentProofUrl: 'https://example.supabase.co/storage/v1/object/sign/payment-proofs/x',

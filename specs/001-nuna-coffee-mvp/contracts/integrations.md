@@ -119,8 +119,20 @@ Public QR URL: `paymentQrImageUrl` from Supabase public storage URL with cache-b
 {
   "event": "order.created",
   "sentAt": "2026-12-22T15:04:05.000Z",
+  "orderNumber": "N-20261222-001",
+  "orderId": "uuid",
+  "customerName": "Ana Quispe",
+  "customerPhone": "+59171234567",
+  "fulfillmentType": "DELIVERY",
+  "paymentMethod": "QR",
+  "paymentStatus": "PAYMENT_SUBMITTED",
+  "totalBs": 33,
+  "totalCents": 3300,
+  "itemsSummary": "1 × Latte (Grande, Leche de avena)",
+  "adminUrl": "https://nuna-coffee.vercel.app/admin/orders/uuid",
   "order": {
     "id": "uuid",
+    "orderId": "uuid",
     "orderNumber": "N-20261222-001",
     "createdAt": "2026-12-22T15:04:04.000Z",
     "status": "RECEIVED",
@@ -150,11 +162,22 @@ Public QR URL: `paymentQrImageUrl` from Supabase public storage URL with cache-b
     ],
     "trackingUrl": "https://nuna.example/order/<trackingToken>",
     "whatsappUrl": "https://wa.me/59171234567?text=...",
+    "totalBs": 33,
+    "itemsSummary": "1 × Latte (Grande, Leche de avena)",
+    "adminUrl": "https://nuna-coffee.vercel.app/admin/orders/uuid",
     "hasPaymentProof": true,
     "paymentProofUrl": "https://<project>.supabase.co/storage/v1/object/sign/payment-proofs/orders/... (TTL 24h) or null"
   }
 }
 ```
+
+- Top-level fields `orderNumber`, `orderId`, `customerName`, `customerPhone`,
+  `fulfillmentType`, `paymentMethod`, `paymentStatus`, `totalBs`, `totalCents`,
+  `itemsSummary`, and `adminUrl` are included for Make automation convenience, and the same
+  fields (plus the full snapshots) are mirrored inside `order`.
+- `adminUrl` is `${NEXT_PUBLIC_SITE_URL || 'https://nuna-coffee.vercel.app'}/admin/orders/${orderId}`.
+- The `fetch` call is awaited inside the order route before responding (Vercel serverless cannot
+  cut it short); errors are caught and emitted with `console.error` for Vercel Logs.
 
 - `paymentProofUrl`: server-generated signed URL for the private proof with expiry ≤ 24 hours (only
   when QR proof exists; otherwise `null`). Never logged in full.

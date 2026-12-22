@@ -89,16 +89,19 @@ describe('public order tracking projection and route', () => {
     for (const key of ENV_KEYS) delete process.env[key];
   });
 
-  it('exposes public tracking fields and excludes PII, proof URLs, and admin actors', () => {
+  it('exposes tracking contact fields and excludes phone, proof URLs, and admin actors', () => {
     const optionsByItem = new Map([[itemRow.id, [optionRow]]]);
-    const projected = toOrderPublic(orderRow, [itemRow], optionsByItem, events);
+    const projected = toOrderPublic(orderRow, [itemRow], optionsByItem, events, '+59170000000');
     const serialized = JSON.stringify(projected);
 
     expect(projected.orderNumber).toBe('N-20261222-001');
+    expect(projected.customerName).toBe('Ana Quispe');
+    expect(projected.storeWhatsappNumber).toBe('+59170000000');
     expect(projected.paymentStatus).toBe('PAYMENT_SUBMITTED');
     expect(projected.items[0]?.options[0]?.optionName).toBe('Grande');
     expect(projected.statusEvents).toHaveLength(2);
-    expect(serialized).not.toContain('Ana Quispe');
+    expect(serialized).not.toContain('customerPhone');
+    expect(serialized).not.toContain('customer_phone');
     expect(serialized).not.toContain('71234567');
     expect(serialized).not.toContain('payment_proof');
     expect(serialized).not.toContain('paymentProof');
@@ -115,7 +118,7 @@ describe('public order tracking projection and route', () => {
 
   it('matches the OpenAPI OrderPublic schema', async () => {
     const optionsByItem = new Map([[itemRow.id, [optionRow]]]);
-    const projected = toOrderPublic(orderRow, [itemRow], optionsByItem, events);
+    const projected = toOrderPublic(orderRow, [itemRow], optionsByItem, events, '+59170000000');
     const errors = await validateContractResponse('/api/orders/{trackingToken}', 'get', 200, projected);
     expect(errors).toEqual([]);
   });
