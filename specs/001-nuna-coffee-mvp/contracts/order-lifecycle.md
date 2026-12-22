@@ -168,6 +168,7 @@ Supabase tokens, webhook URL, or other users' personal data.
 | 409 | `INVALID_TRANSITION` | Disallowed/duplicate/skip order status transition |
 | 409 | `ORDER_CANCELLED` | Payment change attempted on cancelled order |
 | 409 | `SLUG_CONFLICT` | Category/product slug already exists |
+| 409 | `CATEGORY_HAS_PRODUCTS` | Category cannot be deleted because it still has associated products |
 | 422 | `VALIDATION_ERROR` | Zod/schema/field validation failure (`fieldErrors`) |
 | 422 | `INVALID_SELECTION_RULES` | Option group invariant violated (admin) |
 | 422 | `INVALID_DEFAULT_OPTION` | `isDefault = true` in a `MULTI` group |

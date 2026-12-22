@@ -21,6 +21,7 @@ export type ErrorCode =
   | 'INVALID_TRANSITION'
   | 'ORDER_CANCELLED'
   | 'SLUG_CONFLICT'
+  | 'CATEGORY_HAS_PRODUCTS'
   | 'INVALID_SELECTION_RULES'
   | 'INVALID_DEFAULT_OPTION'
   | 'DEFAULT_OPTION_CONFLICT'
@@ -55,6 +56,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   INVALID_TRANSITION: 409,
   ORDER_CANCELLED: 409,
   SLUG_CONFLICT: 409,
+  CATEGORY_HAS_PRODUCTS: 409,
   INVALID_SELECTION_RULES: 422,
   INVALID_DEFAULT_OPTION: 422,
   DEFAULT_OPTION_CONFLICT: 422,
@@ -90,6 +92,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   INVALID_TRANSITION: 'El pedido ya fue actualizado por otra persona.',
   ORDER_CANCELLED: 'No se puede cambiar el pago de un pedido cancelado.',
   SLUG_CONFLICT: 'Ya existe un elemento con ese slug.',
+  CATEGORY_HAS_PRODUCTS:
+    'No se puede eliminar la categoría porque tiene productos asociados. Elimínalos o muévelos primero.',
   INVALID_SELECTION_RULES: 'Las reglas de selección de opciones no son válidas.',
   INVALID_DEFAULT_OPTION: 'Una opción por defecto solo es válida en grupos de selección única.',
   DEFAULT_OPTION_CONFLICT: 'Solo puede haber una opción por defecto por grupo.',

@@ -15,6 +15,7 @@ import type {
   AdminOptionGroup,
   AdminProduct,
   AvailabilityResponse,
+  DeleteResponse,
 } from './admin-menu.types';
 import type {
   CategoryCreateInput,
@@ -230,17 +231,23 @@ export async function updateCategory(id: string, input: CategoryUpdateInput): Pr
   return mapCategory(data as CategoryRow);
 }
 
-export async function archiveCategory(id: string): Promise<AdminCategory> {
+export async function deleteCategory(id: string): Promise<DeleteResponse> {
   await fetchCategoryById(id);
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from('categories')
-    .update({ is_active: false })
-    .eq('id', id)
-    .select('*')
-    .single();
-  if (error || !data) throwDbError(error);
-  return mapCategory(data as CategoryRow);
+
+  const { count, error: productsError } = await supabase
+    .from('products')
+    .select('id', { count: 'exact', head: true })
+    .eq('category_id', id);
+  if (productsError) throw new AppError('INTERNAL_ERROR');
+  if ((count ?? 0) > 0) throw new AppError('CATEGORY_HAS_PRODUCTS');
+
+  const { error } = await supabase.from('categories').delete().eq('id', id);
+  if (error) {
+    if (error.code === '23503') throw new AppError('CATEGORY_HAS_PRODUCTS');
+    throw new AppError('INTERNAL_ERROR');
+  }
+  return { id, deleted: true };
 }
 
 async function fetchProductRow(productId: string): Promise<ProductRow> {
@@ -392,17 +399,13 @@ export async function updateProduct(productId: string, input: ProductUpdateInput
   return fetchAdminProduct(productId);
 }
 
-export async function archiveProduct(productId: string): Promise<AdminProduct> {
+export async function deleteProduct(productId: string): Promise<DeleteResponse> {
   await fetchProductRow(productId);
   const supabase = getSupabaseAdmin();
-  const { error } = await supabase
-    .from('products')
-    .update({ is_active: false })
-    .eq('id', productId)
-    .select('id')
-    .single();
-  if (error) throwDbError(error);
-  return fetchAdminProduct(productId);
+  // option_groups/options cascade; historical order_items keep snapshots via ON DELETE SET NULL.
+  const { error } = await supabase.from('products').delete().eq('id', productId);
+  if (error) throw new AppError('INTERNAL_ERROR');
+  return { id: productId, deleted: true };
 }
 
 export async function updateProductAvailability(
@@ -497,17 +500,13 @@ export async function updateOptionGroup(
   return fetchAdminGroup(groupId);
 }
 
-export async function archiveOptionGroup(groupId: string): Promise<AdminOptionGroup> {
+export async function deleteOptionGroup(groupId: string): Promise<DeleteResponse> {
   await fetchAdminGroup(groupId);
   const supabase = getSupabaseAdmin();
-  const { error } = await supabase
-    .from('option_groups')
-    .update({ is_active: false })
-    .eq('id', groupId)
-    .select('id')
-    .single();
-  if (error) throwDbError(error);
-  return fetchAdminGroup(groupId);
+  // options cascade; order_item_options.option_id becomes NULL (snapshots preserved).
+  const { error } = await supabase.from('option_groups').delete().eq('id', groupId);
+  if (error) throw new AppError('INTERNAL_ERROR');
+  return { id: groupId, deleted: true };
 }
 
 async function fetchOptionWithGroup(optionId: string): Promise<{ option: OptionRow; group: OptionGroupRow }> {
@@ -592,17 +591,13 @@ export async function updateOption(optionId: string, input: OptionUpdateInput): 
   return mapOption(data as OptionRow);
 }
 
-export async function archiveOption(optionId: string): Promise<AdminOption> {
+export async function deleteOption(optionId: string): Promise<DeleteResponse> {
   await fetchOptionWithGroup(optionId);
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from('options')
-    .update({ is_active: false })
-    .eq('id', optionId)
-    .select('*')
-    .single();
-  if (error || !data) throwDbError(error);
-  return mapOption(data as OptionRow);
+  // order_item_options.option_id becomes NULL (snapshots preserved).
+  const { error } = await supabase.from('options').delete().eq('id', optionId);
+  if (error) throw new AppError('INTERNAL_ERROR');
+  return { id: optionId, deleted: true };
 }
 
 export async function updateOptionAvailability(

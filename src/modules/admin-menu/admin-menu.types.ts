@@ -67,3 +67,8 @@ export interface AvailabilityResponse {
   isAvailable: boolean;
   updatedAt: string;
 }
+
+export interface DeleteResponse {
+  id: string;
+  deleted: true;
+}

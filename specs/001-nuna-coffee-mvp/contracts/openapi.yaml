@@ -611,26 +611,40 @@ paths:
           $ref: "#/components/responses/InternalError"
     delete:
       tags: [Admin Menu]
-      operationId: archiveCategory
-      summary: Archive a category (Admin, soft delete)
-      description: Sets `isActive = false`; hides category and its products from public menu; nothing hard-deleted.
+      operationId: deleteCategory
+      summary: Delete a category permanently (Admin)
+      description: |
+        Deletes an empty category from `categories`. Because `products.category_id` uses
+        `ON DELETE RESTRICT`, categories with associated products return `409 CATEGORY_HAS_PRODUCTS`
+        with message "No se puede eliminar la categoría porque tiene productos asociados. Elimínalos o
+        muévelos primero."
       security:
         - adminSession: []
       parameters:
         - $ref: "#/components/parameters/CategoryId"
       responses:
         "200":
-          description: Archived category
+          description: Deleted category id
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminCategory"
+                $ref: "#/components/schemas/DeleteResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/CategoryNotFound"
+        "409":
+          description: Category still has associated products (`CATEGORY_HAS_PRODUCTS`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: CATEGORY_HAS_PRODUCTS
+                  message: No se puede eliminar la categoría porque tiene productos asociados. Elimínalos o muévelos primero.
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -706,19 +720,22 @@ paths:
           $ref: "#/components/responses/InternalError"
     delete:
       tags: [Admin Menu]
-      operationId: archiveProduct
-      summary: Archive a product (Admin, soft delete)
+      operationId: deleteProduct
+      summary: Delete a product permanently (Admin)
+      description: |
+        Deletes the product from `products`; its option groups/options cascade and
+        `order_items.product_id` becomes NULL while historical snapshot columns remain intact.
       security:
         - adminSession: []
       parameters:
         - $ref: "#/components/parameters/ProductId"
       responses:
         "200":
-          description: Archived product
+          description: Deleted product id
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminProduct"
+                $ref: "#/components/schemas/DeleteResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -832,19 +849,20 @@ paths:
           $ref: "#/components/responses/InternalError"
     delete:
       tags: [Admin Menu]
-      operationId: archiveOptionGroup
-      summary: Archive an option group (Admin, soft delete)
+      operationId: deleteOptionGroup
+      summary: Delete an option group permanently (Admin)
+      description: Deletes the group and cascades its options; historical order item option snapshots remain.
       security:
         - adminSession: []
       parameters:
         - $ref: "#/components/parameters/GroupId"
       responses:
         "200":
-          description: Archived option group
+          description: Deleted option group id
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminOptionGroup"
+                $ref: "#/components/schemas/DeleteResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -925,19 +943,20 @@ paths:
           $ref: "#/components/responses/InternalError"
     delete:
       tags: [Admin Menu]
-      operationId: archiveOption
-      summary: Archive an option (Admin, soft delete)
+      operationId: deleteOption
+      summary: Delete an individual option permanently (Admin)
+      description: Deletes the option; historical order item option snapshots remain via ON DELETE SET NULL.
       security:
         - adminSession: []
       parameters:
         - $ref: "#/components/parameters/OptionId"
       responses:
         "200":
-          description: Archived option
+          description: Deleted option id
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AdminOption"
+                $ref: "#/components/schemas/DeleteResponse"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1290,6 +1309,7 @@ components:
         - INVALID_TRANSITION
         - ORDER_CANCELLED
         - SLUG_CONFLICT
+        - CATEGORY_HAS_PRODUCTS
         - INVALID_SELECTION_RULES
         - INVALID_DEFAULT_OPTION
         - DEFAULT_OPTION_CONFLICT
@@ -2751,6 +2771,17 @@ components:
         paymentQrUpdatedAt:
           type: string
           format: date-time
+
+    DeleteResponse:
+      type: object
+      additionalProperties: false
+      required: [id, deleted]
+      properties:
+        id:
+          type: string
+        deleted:
+          type: boolean
+          const: true
 
     Slug:
       type: string

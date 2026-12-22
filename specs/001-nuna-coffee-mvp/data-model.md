@@ -14,8 +14,12 @@
   (`Intl.NumberFormat('es-BO', { style: 'currency', currency: 'BOB' })`). All menu prices are
   tax-inclusive; no tax/fee/discount line in MVP.
 - **Enums**: PostgreSQL enum types (or text + CHECK) matching the API enums exactly.
-- **Deletion policy**: menu entities are archived (`isActive = false`), never hard-deleted. Orders
-  and order events are immutable except for `status`, `statusUpdatedAt`, `paymentStatus`, `updatedAt`.
+- **Deletion policy**: admins may permanently delete menu entities with referential safeguards:
+  categories with products are rejected (`409 CATEGORY_HAS_PRODUCTS`); deleting a product cascades
+  its option groups/options; deleted products/options set `order_items.product_id` /
+  `order_item_options.option_id` to NULL while historical snapshot columns remain intact.
+  `isActive = false` still works as a soft deactivate/archive flag. Orders and order events are
+  immutable except for `status`, `statusUpdatedAt`, `paymentStatus`, `updatedAt`.
 - **Validation layers**: Zod schemas at HTTP boundary + server domain services + DB constraints
   (CHECK/UNIQUE/FK). `data-model.md` is the canonical source for field constraints; tasks cite
   `Entity.field`.
@@ -98,7 +102,7 @@ Indexes: unique `slug`; `(categoryId, displayOrder, createdAt, id)`; `(isActive,
 | Field | Type | Constraints / Rules |
 |-------|------|---------------------|
 | `id` | uuid | PK, default `gen_random_uuid()`, not null |
-| `productId` | uuid | FK → `products.id` (`ON DELETE CASCADE` only for admin hard cleanup; app archives), required |
+| `productId` | uuid | FK → `products.id` (`ON DELETE CASCADE`), required |
 | `name` | text | required, trimmed, length 1–60 |
 | `selectionType` | text enum | required, `SINGLE` or `MULTI` |
 | `isRequired` | boolean | required, default `false`; MUST equal `minSelections ≥ 1` |

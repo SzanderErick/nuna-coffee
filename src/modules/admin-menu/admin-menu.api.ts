@@ -6,6 +6,7 @@ import type {
   AdminOptionGroup,
   AdminProduct,
   AvailabilityResponse,
+  DeleteResponse,
 } from './admin-menu.types';
 import type {
   CategoryCreateInput,
@@ -36,8 +37,8 @@ export function createCategoryRequest(input: CategoryCreateInput): Promise<Admin
 export function updateCategoryRequest(id: string, input: CategoryUpdateInput): Promise<AdminCategory> {
   return jsonRequest<AdminCategory>(`/api/admin/menu/categories/${id}`, 'PATCH', input);
 }
-export function archiveCategoryRequest(id: string): Promise<AdminCategory> {
-  return jsonRequest<AdminCategory>(`/api/admin/menu/categories/${id}`, 'DELETE');
+export function deleteCategoryRequest(id: string): Promise<DeleteResponse> {
+  return jsonRequest<DeleteResponse>(`/api/admin/menu/categories/${id}`, 'DELETE');
 }
 
 export function createProductRequest(input: ProductCreateInput): Promise<AdminProduct> {
@@ -46,8 +47,8 @@ export function createProductRequest(input: ProductCreateInput): Promise<AdminPr
 export function updateProductRequest(id: string, input: ProductUpdateInput): Promise<AdminProduct> {
   return jsonRequest<AdminProduct>(`/api/admin/menu/products/${id}`, 'PATCH', input);
 }
-export function archiveProductRequest(id: string): Promise<AdminProduct> {
-  return jsonRequest<AdminProduct>(`/api/admin/menu/products/${id}`, 'DELETE');
+export function deleteProductRequest(id: string): Promise<DeleteResponse> {
+  return jsonRequest<DeleteResponse>(`/api/admin/menu/products/${id}`, 'DELETE');
 }
 export function updateProductAvailabilityRequest(
   id: string,
@@ -70,8 +71,8 @@ export function updateOptionGroupRequest(
 ): Promise<AdminOptionGroup> {
   return jsonRequest<AdminOptionGroup>(`/api/admin/menu/option-groups/${groupId}`, 'PATCH', input);
 }
-export function archiveOptionGroupRequest(groupId: string): Promise<AdminOptionGroup> {
-  return jsonRequest<AdminOptionGroup>(`/api/admin/menu/option-groups/${groupId}`, 'DELETE');
+export function deleteOptionGroupRequest(groupId: string): Promise<DeleteResponse> {
+  return jsonRequest<DeleteResponse>(`/api/admin/menu/option-groups/${groupId}`, 'DELETE');
 }
 
 export function createOptionRequest(
@@ -83,8 +84,8 @@ export function createOptionRequest(
 export function updateOptionRequest(optionId: string, input: OptionUpdateInput): Promise<AdminOption> {
   return jsonRequest<AdminOption>(`/api/admin/menu/options/${optionId}`, 'PATCH', input);
 }
-export function archiveOptionRequest(optionId: string): Promise<AdminOption> {
-  return jsonRequest<AdminOption>(`/api/admin/menu/options/${optionId}`, 'DELETE');
+export function deleteOptionRequest(optionId: string): Promise<DeleteResponse> {
+  return jsonRequest<DeleteResponse>(`/api/admin/menu/options/${optionId}`, 'DELETE');
 }
 export function updateOptionAvailabilityRequest(
   optionId: string,

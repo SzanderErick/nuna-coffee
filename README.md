@@ -31,7 +31,7 @@ Web app for **Nuna Coffee**, a single-branch specialty coffee shop in Potosí, B
   - `/admin/orders` and `/admin/orders/[orderId]`: live board (5 s polling), QR proof viewer via
     short-lived signed URLs (≤ 10 min), state machine transitions, cancellation with reason, payment
     verification, audit history.
-  - `/admin/menu`: categories/products/option groups/options CRUD, soft archive, availability toggles.
+  - `/admin/menu`: categories/products/option groups/options CRUD with confirmed permanent delete actions (category delete returns `409 CATEGORY_HAS_PRODUCTS` when it has products; product/option-group/option deletes preserve order snapshots), availability toggles, and public menu refresh.
   - `/admin/settings`: store name, WhatsApp reception number, accepting-orders toggle, delivery
     ON/OFF toggle with reminder banner (delivery ON outside business hours or > 4 hours), single
     payment QR image upload/replace, creator profile for `/nosotros`.

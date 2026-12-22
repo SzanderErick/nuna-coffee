@@ -3,7 +3,7 @@ import { logEvent } from '@/lib/api/log';
 import { handleApiError, jsonOk } from '@/lib/api/response';
 import { parseJsonBody, parseWithSchema } from '@/lib/api/validation';
 import { categoryUpdateSchema } from '@/modules/admin-menu/admin-menu.schemas';
-import { archiveCategory, updateCategory } from '@/modules/admin-menu/admin-menu.service';
+import { deleteCategory, updateCategory } from '@/modules/admin-menu/admin-menu.service';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,9 +24,9 @@ export async function DELETE(_request: Request, context: { params: Promise<{ cat
   try {
     const admin = await requireAdmin();
     const { categoryId } = await context.params;
-    const category = await archiveCategory(categoryId);
-    logEvent('info', 'admin_menu_category_archived', { adminId: admin.id, categoryId });
-    return jsonOk(category);
+    const result = await deleteCategory(categoryId);
+    logEvent('info', 'admin_menu_category_deleted', { adminId: admin.id, categoryId });
+    return jsonOk(result);
   } catch (error) {
     return handleApiError(error);
   }

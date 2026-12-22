@@ -10,10 +10,10 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatBs } from '@/lib/domain/money';
 import {
-  archiveCategoryRequest,
-  archiveOptionGroupRequest,
-  archiveOptionRequest,
-  archiveProductRequest,
+  deleteCategoryRequest,
+  deleteOptionGroupRequest,
+  deleteOptionRequest,
+  deleteProductRequest,
   createCategoryRequest,
   createOptionGroupRequest,
   createOptionRequest,
@@ -58,8 +58,21 @@ type DialogState =
   | { type: 'group-edit'; group: AdminOptionGroup }
   | { type: 'option-create'; groupId: string; groupName: string }
   | { type: 'option-edit'; option: AdminOption; groupName: string }
-  | { type: 'archive'; kind: 'category' | 'product' | 'group' | 'option'; id: string; name: string }
+  | { type: 'delete'; kind: 'category' | 'product' | 'group' | 'option'; id: string; name: string }
   | null;
+
+function deleteConfirmMessage(kind: 'category' | 'product' | 'group' | 'option', name: string): string {
+  switch (kind) {
+    case 'category':
+      return `¿Eliminar la categoría «${name}»? Solo se puede eliminar si no tiene productos asociados. Esta acción no se puede deshacer.`;
+    case 'product':
+      return `¿Eliminar el producto «${name}»? También se eliminarán sus grupos de opciones y opciones. Los pedidos históricos conservarán sus datos. Esta acción no se puede deshacer.`;
+    case 'group':
+      return `¿Eliminar el grupo de opciones «${name}»? También se eliminarán sus opciones. Los pedidos históricos conservarán sus datos. Esta acción no se puede deshacer.`;
+    case 'option':
+      return `¿Eliminar la opción «${name}»? Los pedidos históricos conservarán sus datos. Esta acción no se puede deshacer.`;
+  }
+}
 
 export function AdminMenuPage() {
   const { data, isLoading, isError, refetch } = useAdminMenu();
@@ -141,8 +154,8 @@ export function AdminMenuPage() {
         return `Nueva opción · ${dialog.groupName}`;
       case 'option-edit':
         return `Editar opción: ${dialog.option.name}`;
-      case 'archive':
-        return 'Confirmar archivado';
+      case 'delete':
+        return 'Confirmar eliminación';
     }
   })();
 
@@ -259,7 +272,7 @@ export function AdminMenuPage() {
             }
           />
         );
-      case 'archive': {
+      case 'delete': {
         const target = dialog;
         return (
           <div className="flex flex-col gap-4">
@@ -268,10 +281,7 @@ export function AdminMenuPage() {
                 {dialogError}
               </p>
             ) : null}
-            <p className="text-sm text-stone-700">
-              Se archivará <strong>{target.name}</strong>. No se borrará de la base de datos y los pedidos
-              históricos conservarán sus datos. Podrás reactivarlo editando el elemento.
-            </p>
+            <p className="text-sm text-stone-700">{deleteConfirmMessage(target.kind, target.name)}</p>
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={closeDialog} disabled={pending}>
                 Cancelar
@@ -281,14 +291,14 @@ export function AdminMenuPage() {
                 disabled={pending}
                 onClick={() =>
                   void runAction(async () => {
-                    if (target.kind === 'category') await archiveCategoryRequest(target.id);
-                    if (target.kind === 'product') await archiveProductRequest(target.id);
-                    if (target.kind === 'group') await archiveOptionGroupRequest(target.id);
-                    if (target.kind === 'option') await archiveOptionRequest(target.id);
+                    if (target.kind === 'category') await deleteCategoryRequest(target.id);
+                    if (target.kind === 'product') await deleteProductRequest(target.id);
+                    if (target.kind === 'group') await deleteOptionGroupRequest(target.id);
+                    if (target.kind === 'option') await deleteOptionRequest(target.id);
                   })
                 }
               >
-                {pending ? 'Archivando…' : 'Archivar'}
+                {pending ? 'Eliminando…' : 'Eliminar'}
               </Button>
             </div>
           </div>
@@ -388,17 +398,15 @@ export function AdminMenuPage() {
                   >
                     Editar
                   </Button>
-                  {category.isActive ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        openDialog({ type: 'archive', kind: 'category', id: category.id, name: category.name })
-                      }
-                    >
-                      Archivar
-                    </Button>
-                  ) : null}
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() =>
+                      openDialog({ type: 'delete', kind: 'category', id: category.id, name: category.name })
+                    }
+                  >
+                    Eliminar
+                  </Button>
                 </div>
               </div>
 
@@ -442,22 +450,20 @@ export function AdminMenuPage() {
                           >
                             Editar
                           </Button>
-                          {product.isActive ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() =>
-                                openDialog({
-                                  type: 'archive',
-                                  kind: 'product',
-                                  id: product.id,
-                                  name: product.name,
-                                })
-                              }
-                            >
-                              Archivar
-                            </Button>
-                          ) : null}
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            onClick={() =>
+                              openDialog({
+                                type: 'delete',
+                                kind: 'product',
+                                id: product.id,
+                                name: product.name,
+                              })
+                            }
+                          >
+                            Eliminar
+                          </Button>
                         </div>
                       </div>
 
@@ -524,22 +530,20 @@ export function AdminMenuPage() {
                                       >
                                         Editar
                                       </Button>
-                                      {group.isActive ? (
-                                        <Button
-                                          variant="secondary"
-                                          size="sm"
-                                          onClick={() =>
-                                            openDialog({
-                                              type: 'archive',
-                                              kind: 'group',
-                                              id: group.id,
-                                              name: `${group.name} (${product.name})`,
-                                            })
-                                          }
-                                        >
-                                          Archivar
-                                        </Button>
-                                      ) : null}
+                                      <Button
+                                        variant="danger"
+                                        size="sm"
+                                        onClick={() =>
+                                          openDialog({
+                                            type: 'delete',
+                                            kind: 'group',
+                                            id: group.id,
+                                            name: `${group.name} (${product.name})`,
+                                          })
+                                        }
+                                      >
+                                        Eliminar
+                                      </Button>
                                     </div>
                                   </div>
                                   {group.options.length > 0 ? (
@@ -579,22 +583,20 @@ export function AdminMenuPage() {
                                               >
                                                 Editar
                                               </Button>
-                                              {option.isActive ? (
-                                                <Button
-                                                  variant="secondary"
-                                                  size="sm"
-                                                  onClick={() =>
-                                                    openDialog({
-                                                      type: 'archive',
-                                                      kind: 'option',
-                                                      id: option.id,
-                                                      name: `${option.name} (${group.name})`,
-                                                    })
-                                                  }
-                                                >
-                                                  Archivar
-                                                </Button>
-                                              ) : null}
+                                              <Button
+                                                variant="danger"
+                                                size="sm"
+                                                onClick={() =>
+                                                  openDialog({
+                                                    type: 'delete',
+                                                    kind: 'option',
+                                                    id: option.id,
+                                                    name: `${option.name} (${group.name})`,
+                                                  })
+                                                }
+                                              >
+                                                Eliminar
+                                              </Button>
                                             </span>
                                           </li>
                                         ))}
