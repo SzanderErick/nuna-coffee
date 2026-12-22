@@ -12,8 +12,9 @@ Web app for **Nuna Coffee**, a single-branch specialty coffee shop in Potosí, B
 
 - Public digital menu with categories, accent-insensitive search, product options (SINGLE/MULTI,
   required, defaults, Bs price deltas), sold-out states.
-- Live store status from fixed hours **09:00–12:00 and 16:00–21:00** (`America/La_Paz`, UTC-4),
-  Potosí address, admin-editable WhatsApp reception number, delivery availability.
+- Live store status from an admin-editable weekly schedule (default **09:00–12:00 and
+  16:00–21:00**, `America/La_Paz`, UTC-4), Potosí address, admin-editable WhatsApp reception number,
+  delivery availability, manual Abierta/Cerrada override and temporary test-mode override.
 - Guest checkout (no customer accounts): full name + surname (at least two words), WhatsApp phone,
   delivery reference when delivery is enabled (pickup time is confirmed by the store and stored as
   "Por confirmar"), notes, mandatory real-data confirmation checkbox, payment method:
@@ -41,9 +42,13 @@ Web app for **Nuna Coffee**, a single-branch specialty coffee shop in Potosí, B
     items/options/status events); active orders (RECEIVED/PREPARING/READY) keep cancel-with-reason
     only.
   - `/admin/menu`: categories/products/option groups/options CRUD with confirmed permanent delete actions (category delete returns `409 CATEGORY_HAS_PRODUCTS` when it has products; product/option-group/option deletes preserve order snapshots), availability toggles, and public menu refresh. Product photos are selected from gallery/camera (`accept="image/*"`), compressed in-browser to WebP/JPEG (max 1200 px, quality ~0.82), uploaded to the public `product-images` bucket, and old files are cleaned up best-effort; external image URLs remain available as a secondary option.
-  - `/admin/settings`: store name, WhatsApp reception number, accepting-orders toggle, delivery
-    ON/OFF toggle with reminder banner (delivery ON outside business hours or > 4 hours), single
-    payment QR image upload/replace, creator profile for `/nosotros`.
+  - `/admin/settings`: store name, WhatsApp reception number, live Abierta/Cerrada switch
+    (persisted as `store_status`: AUTO / OPEN / CLOSED), weekly business-hours editor per weekday
+    (`America/La_Paz`; closed days and up to two shifts/day), explicit temporary
+    "Forzar apertura para pruebas (temporal)" / "Ignorar horario en checkout" test-mode override,
+    delivery ON/OFF toggle with reminder banner (delivery ON outside business hours or > 4 hours),
+    single payment QR image upload/replace, creator profile for `/nosotros`. The admin header shows
+    a quick live store status indicator (Abierta/Cerrada and Modo prueba).
 - Public `/nosotros` with brand story and "Perfil del Creador".
 
 ## Repository Layout
@@ -53,7 +58,8 @@ src/app/                 Next.js pages + API Route Handlers
 src/modules/             Feature modules (catalog, about, cart, ordering, tracking, admin-*)
 src/lib/                 Domain logic (hours, pricing, state machine, delivery warnings, whatsapp),
                          API helpers, Supabase clients/storage, es-BO copy
-supabase/migrations/     0001_init.sql — tables, CHECKs, RLS, storage buckets, order RPCs
+supabase/migrations/     0001_init.sql — tables, CHECKs, RLS, storage buckets, order RPCs;
+                         0002_product_images.sql; 0003_store_hours_controls.sql (store toggle/schedule/test mode)
 scripts/seed.ts          Idempotent seed (menu, store settings, local admin)
 tests/                   Vitest unit, API route, contract, and component tests
 e2e/                     Playwright E2E specs (gated by E2E_LIVE=1)
@@ -113,13 +119,13 @@ npm run db:reset     # supabase db reset (local)
 ## Supabase Setup (Hosted / Production)
 
 1. Create a Supabase project.
-2. Apply migrations: `supabase db push` (or execute `supabase/migrations/0001_init.sql` and
-   `supabase/migrations/0002_product_images.sql`). This creates tables, RLS policies, RPCs
-   (`create_order`, `transition_order`), and storage buckets: `payment-qr` (public read),
-   `payment-proofs` (private), and `product-images` (public read; writes only through the
-   authenticated admin API using the server-only service role key). If the production project
-   already had the earlier migration, run `0002_product_images.sql` (or `supabase db push`) before
-   uploading product photos.
+2. Apply migrations: `supabase db push` (or execute `supabase/migrations/0001_init.sql`,
+   `0002_product_images.sql`, and `0003_store_hours_controls.sql`). This creates tables, RLS
+   policies, RPCs (`create_order`, `transition_order`), and storage buckets: `payment-qr` (public
+   read), `payment-proofs` (private), and `product-images` (public read; writes only through the
+   authenticated admin API using the server-only service role key). `0003_store_hours_controls.sql`
+   adds `store_status`, `business_hours` and `test_mode_force_open` to `store_settings`; apply it
+   before deploying the admin store controls.
 3. Authentication → Providers → Email: disable "Allow new users to sign up"; create the admin user
    manually (Authentication → Users → Add user) or via Admin API.
 4. Set server-only env vars (`SUPABASE_SERVICE_ROLE_KEY`, optional `MAKE_WEBHOOK_URL`,
@@ -136,8 +142,11 @@ npm run db:reset     # supabase db reset (local)
 
 ## Business Rules Reference
 
-- Store hours: open iff `09:00 ≤ t < 12:00` or `16:00 ≤ t < 21:00` in `America/La_Paz` (UTC-4).
-  Ordering requires `acceptingOrders = true` AND store open.
+- Store hours: weekly per-day schedule in `America/La_Paz` (UTC-4), default `09:00–12:00` and
+  `16:00–21:00` every day. `storeStatus = AUTO` follows the schedule; `OPEN`/`CLOSED` are manual
+  overrides; `testModeForceOpen = true` (temporary test/demo mode) forces ordering at any time.
+  In AUTO, ordering requires `acceptingOrders = true` AND the current time inside the schedule.
+  Public store status and checkout read fresh DB state (no-store fetch, polling, no sticky cache).
 - Delivery: `DELIVERY` only allowed when `deliveryEnabled = true`; `deliveryEnabledAt` set on
   OFF→ON, kept on idempotent ON, cleared on OFF. Warnings:
   `OUTSIDE_BUSINESS_HOURS`, `ENABLED_OVER_4_HOURS` (strictly > 4 h).

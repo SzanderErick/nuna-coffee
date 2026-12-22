@@ -1,4 +1,4 @@
-import { isOpenNow } from './hours';
+import { isWithinWeeklySchedule, type WeeklyBusinessHours } from './hours';
 
 export type DeliveryWarningCode = 'OUTSIDE_BUSINESS_HOURS' | 'ENABLED_OVER_4_HOURS';
 
@@ -8,6 +8,7 @@ const FOUR_HOURS_MS = DELIVERY_WARNING_HOURS * 60 * 60 * 1000;
 export interface DeliveryWarningInput {
   deliveryEnabled: boolean;
   deliveryEnabledAt: string | Date | null;
+  businessHours?: WeeklyBusinessHours | null;
 }
 
 export function computeDeliveryWarnings(
@@ -17,7 +18,10 @@ export function computeDeliveryWarnings(
   if (!input.deliveryEnabled) return [];
   const warnings: DeliveryWarningCode[] = [];
 
-  if (!isOpenNow(now)) {
+  const scheduleOpen = input.businessHours
+    ? isWithinWeeklySchedule(now, input.businessHours)
+    : isWithinWeeklySchedule(now);
+  if (!scheduleOpen) {
     warnings.push('OUTSIDE_BUSINESS_HOURS');
   }
 

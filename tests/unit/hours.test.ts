@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { ADDRESS, BUSINESS_HOURS, isOpenNow, isOrderingAvailable } from '@/lib/domain/hours';
+import {
+  ADDRESS,
+  BUSINESS_HOURS,
+  computeStoreOpenState,
+  createDefaultWeeklyBusinessHours,
+  formatWeeklyHoursSummary,
+  isOpenNow,
+  isOrderingAvailable,
+  isWithinWeeklySchedule,
+  normalizeWeeklyBusinessHours,
+  type WeeklyBusinessHours,
+} from '@/lib/domain/hours';
 import { getBusinessDateIso, getBusinessDateKey } from '@/lib/domain/time';
 
 function boliviaDate(isoLocal: string): Date {
@@ -50,5 +61,88 @@ describe('store hours and address', () => {
     const instant = new Date('2026-12-23T01:30:00.000Z');
     expect(getBusinessDateKey(instant)).toBe('20261222');
     expect(getBusinessDateIso(instant)).toBe('2026-12-22');
+  });
+
+  it('supports a weekly schedule with closed days and custom hours', () => {
+    const schedule: WeeklyBusinessHours = createDefaultWeeklyBusinessHours().map((day) =>
+      day.day === 7
+        ? { day: 7, closed: true, intervals: [] }
+        : day.day === 6
+          ? { day: 6, closed: false, intervals: [{ open: '10:00', close: '14:00' }] }
+          : day,
+    );
+    // 2026-12-26 is Saturday; 2026-12-27 is Sunday.
+    expect(isWithinWeeklySchedule(boliviaDate('2026-12-26T09:30'), schedule)).toBe(false);
+    expect(isWithinWeeklySchedule(boliviaDate('2026-12-26T10:00'), schedule)).toBe(true);
+    expect(isWithinWeeklySchedule(boliviaDate('2026-12-26T13:59'), schedule)).toBe(true);
+    expect(isWithinWeeklySchedule(boliviaDate('2026-12-26T14:00'), schedule)).toBe(false);
+    expect(isWithinWeeklySchedule(boliviaDate('2026-12-27T10:30'), schedule)).toBe(false);
+    expect(formatWeeklyHoursSummary(schedule)).toContain('Sáb 10:00–14:00');
+    expect(formatWeeklyHoursSummary(schedule)).toContain('Dom cerrado');
+  });
+
+  it('normalizes malformed schedule data safely to defaults', () => {
+    const normalized = normalizeWeeklyBusinessHours([{ day: 1, closed: true, intervals: [] }]);
+    expect(normalized).toHaveLength(7);
+    expect(normalized[0]).toEqual({ day: 1, closed: true, intervals: [] });
+    expect(normalized[1]?.intervals).toHaveLength(2);
+    expect(normalizeWeeklyBusinessHours('bad')[0]?.intervals[0]).toEqual({
+      open: '09:00',
+      close: '12:00',
+    });
+  });
+
+  it('manual Abierta override allows ordering while closed by schedule', () => {
+    const closedMoment = boliviaDate('2026-12-22T13:00');
+    const schedule = createDefaultWeeklyBusinessHours();
+    expect(
+      computeStoreOpenState(
+        { acceptingOrders: true, storeStatus: 'AUTO', businessHours: schedule },
+        closedMoment,
+      ).orderingAvailable,
+    ).toBe(false);
+    const forcedOpen = computeStoreOpenState(
+      { acceptingOrders: false, storeStatus: 'OPEN', businessHours: schedule },
+      closedMoment,
+    );
+    expect(forcedOpen.scheduleOpen).toBe(false);
+    expect(forcedOpen.isOpenNow).toBe(true);
+    expect(forcedOpen.orderingAvailable).toBe(true);
+  });
+
+  it('manual Cerrada closes ordering even during schedule hours', () => {
+    const openMoment = boliviaDate('2026-12-22T10:30');
+    const state = computeStoreOpenState(
+      {
+        acceptingOrders: true,
+        storeStatus: 'CLOSED',
+        businessHours: createDefaultWeeklyBusinessHours(),
+      },
+      openMoment,
+    );
+    expect(state.scheduleOpen).toBe(true);
+    expect(state.isOpenNow).toBe(false);
+    expect(state.orderingAvailable).toBe(false);
+  });
+
+  it('test override forces ordering at any time', () => {
+    const closedMoment = boliviaDate('2026-12-22T03:00');
+    const schedule: WeeklyBusinessHours = createDefaultWeeklyBusinessHours().map((day) => ({
+      ...day,
+      closed: true,
+      intervals: [],
+    }));
+    const state = computeStoreOpenState(
+      {
+        acceptingOrders: false,
+        storeStatus: 'CLOSED',
+        businessHours: schedule,
+        testModeForceOpen: true,
+      },
+      closedMoment,
+    );
+    expect(state.scheduleOpen).toBe(false);
+    expect(state.isOpenNow).toBe(true);
+    expect(state.orderingAvailable).toBe(true);
   });
 });

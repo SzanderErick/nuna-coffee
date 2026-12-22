@@ -4,6 +4,7 @@ import { validateContractResponse } from './contract-validator';
 import type { AdminOrderDetail, AdminOrderListResponse } from '@/modules/admin-orders/admin-orders.types';
 import type { AdminMenuResponse } from '@/modules/admin-menu/admin-menu.types';
 import type { StoreSettingsAdmin } from '@/modules/admin-settings/admin-settings.types';
+import { DEFAULT_WEEKLY_BUSINESS_HOURS } from '@/lib/domain/hours';
 
 const iso = '2026-12-22T14:30:00.000Z';
 const uuid = '88888888-8888-4888-8888-888888888888';
@@ -161,10 +162,15 @@ const adminSettings: StoreSettingsAdmin = {
   address: 'Renato Prada 20, entre Eduardo Pérez y G. Pacheco',
   whatsappNumber: '+59171234567',
   acceptingOrders: true,
+  storeStatus: 'AUTO',
+  businessHours: DEFAULT_WEEKLY_BUSINESS_HOURS,
+  hoursSummary: '09:00–12:00 y 16:00–21:00',
+  testModeForceOpen: false,
   deliveryEnabled: true,
   deliveryEnabledAt: iso,
   deliveryWarnings: ['OUTSIDE_BUSINESS_HOURS', 'ENABLED_OVER_4_HOURS'],
   isOpenNow: false,
+  scheduleOpenNow: false,
   orderingAvailable: false,
   paymentQrImageUrl: 'https://example.supabase.co/storage/v1/object/public/payment-qr/current.png?v=1',
   paymentQrUpdatedAt: iso,

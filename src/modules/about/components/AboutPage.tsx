@@ -58,7 +58,7 @@ export function AboutPage() {
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--nuna-caramel-dark)]" aria-hidden="true" />
                   <div>
                     <dt className="font-semibold">{COPY.about.hoursLabel}</dt>
-                    <dd className="text-stone-700">{COPY.store.hoursValue}</dd>
+                    <dd className="text-stone-700">{store.hoursSummary ?? COPY.store.hoursValue}</dd>
                     <dd className="mt-1">
                       <Badge tone={store.isOpenNow ? 'success' : 'danger'}>
                         {store.isOpenNow ? COPY.store.openNow : COPY.store.closedNow}

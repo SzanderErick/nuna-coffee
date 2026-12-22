@@ -16,8 +16,11 @@ info:
     - Admin endpoints under `/api/admin/*` require a Supabase Auth admin session (cookie managed by
       `@supabase/ssr`). Unauthenticated -> `401 UNAUTHENTICATED`; optional `ADMIN_EMAILS` allowlist
       mismatch -> `403 FORBIDDEN`.
-    - Store hours: 09:00–12:00 and 16:00–21:00 `America/La_Paz` (open iff 09:00<=t<12:00 or
-      16:00<=t<21:00). Ordering requires acceptingOrders=true AND isOpenNow=true.
+    - Store hours: admin-editable weekly schedule per day in `America/La_Paz` (default
+      09:00–12:00 and 16:00–21:00 every day). `storeStatus` AUTO follows the schedule; OPEN/CLOSED
+      are manual overrides. `testModeForceOpen=true` is an explicit temporary test/demo override
+      that ignores schedule and manual status. Ordering requires acceptingOrders=true AND
+      isOpenNow=true unless the test override is active.
     - Delivery is allowed only when StoreSettings.deliveryEnabled=true.
     - QR payments require StoreSettings.paymentQrImagePath configured and a valid proof image part.
     - `MAKE_WEBHOOK_URL` is invoked server-side after successful order creation; never fails orders.
@@ -1185,9 +1188,12 @@ paths:
       operationId: updateStoreSettings
       summary: Update store settings and delivery toggle (Admin)
       description: |
-        Partial update. Toggling `deliveryEnabled` from false to true sets `deliveryEnabledAt=now()`;
-        toggling OFF clears it; sending the same value keeps the existing timestamp. Response includes
-        recomputed `deliveryWarnings` and `isOpenNow`.
+        Partial update. `storeStatus` switches between manual Abierta/Cerrada and automatic weekly
+        hours; `businessHours` replaces the 7-day schedule in America/La_Paz; `testModeForceOpen`
+        toggles the explicit temporary test override. Toggling `deliveryEnabled` from false to true
+        sets `deliveryEnabledAt=now()`; toggling OFF clears it; sending the same value keeps the
+        existing timestamp. Response includes recomputed `deliveryWarnings`, `isOpenNow`,
+        `scheduleOpenNow` and `orderingAvailable`.
       security:
         - adminSession: []
       requestBody:
@@ -1570,6 +1576,33 @@ components:
           minLength: 1
           maxLength: 600
 
+    DayBusinessHours:
+      type: object
+      additionalProperties: false
+      required: [day, closed, intervals]
+      properties:
+        day:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: ISO weekday in America/La_Paz (1=Monday, 7=Sunday)
+        closed:
+          type: boolean
+        intervals:
+          type: array
+          maxItems: 2
+          items:
+            type: object
+            additionalProperties: false
+            required: [open, close]
+            properties:
+              open:
+                type: string
+                pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+              close:
+                type: string
+                pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+
     PublicStoreStatus:
       type: object
       additionalProperties: false
@@ -1578,6 +1611,8 @@ components:
         - address
         - whatsappNumber
         - hours
+        - weeklyHours
+        - hoursSummary
         - isOpenNow
         - acceptingOrders
         - orderingAvailable
@@ -1598,13 +1633,22 @@ components:
           pattern: "^\\+591\\d{7,8}$"
         hours:
           $ref: "#/components/schemas/BusinessHours"
+        weeklyHours:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/DayBusinessHours"
+        hoursSummary:
+          type: string
+          minLength: 1
         isOpenNow:
           type: boolean
         acceptingOrders:
           type: boolean
         orderingAvailable:
           type: boolean
-          description: "`acceptingOrders && isOpenNow`"
+          description: "Effective availability after weekly schedule, manual status, acceptingOrders and test override."
         deliveryEnabled:
           type: boolean
         paymentQrImageUrl:
@@ -2844,10 +2888,15 @@ components:
         - address
         - whatsappNumber
         - acceptingOrders
+        - storeStatus
+        - businessHours
+        - hoursSummary
+        - testModeForceOpen
         - deliveryEnabled
         - deliveryEnabledAt
         - deliveryWarnings
         - isOpenNow
+        - scheduleOpenNow
         - orderingAvailable
         - paymentQrImageUrl
         - paymentQrUpdatedAt
@@ -2868,6 +2917,22 @@ components:
           pattern: "^\\+591\\d{7,8}$"
         acceptingOrders:
           type: boolean
+        storeStatus:
+          type: string
+          enum: [AUTO, OPEN, CLOSED]
+          description: AUTO follows businessHours; OPEN/CLOSED are manual overrides.
+        businessHours:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/DayBusinessHours"
+        hoursSummary:
+          type: string
+          minLength: 1
+        testModeForceOpen:
+          type: boolean
+          description: Temporary test/demo override that ignores schedule and manual status.
         deliveryEnabled:
           type: boolean
         deliveryEnabledAt:
@@ -2880,6 +2945,9 @@ components:
             $ref: "#/components/schemas/DeliveryWarning"
         isOpenNow:
           type: boolean
+        scheduleOpenNow:
+          type: boolean
+          description: Whether the current time is inside the weekly schedule (ignores overrides).
         orderingAvailable:
           type: boolean
         paymentQrImageUrl:
@@ -2920,6 +2988,19 @@ components:
           description: Bolivian number input; normalized to +591 + 7–8 national digits.
         acceptingOrders:
           type: boolean
+        storeStatus:
+          type: string
+          enum: [AUTO, OPEN, CLOSED]
+          description: OPEN sets acceptingOrders=true; AUTO follows the weekly businessHours.
+        businessHours:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/DayBusinessHours"
+        testModeForceOpen:
+          type: boolean
+          description: Explicit temporary test/demo override; ignores weekly hours and manual status.
         deliveryEnabled:
           type: boolean
         creatorName:

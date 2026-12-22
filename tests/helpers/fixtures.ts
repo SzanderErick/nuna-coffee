@@ -1,3 +1,4 @@
+import { DEFAULT_WEEKLY_BUSINESS_HOURS } from '@/lib/domain/hours';
 import type { PublicStoreStatus, PublicProduct, MenuResponse } from '@/modules/catalog/catalog.types';
 import type { OrderCreatedResponse } from '@/modules/ordering/ordering.types';
 
@@ -13,6 +14,8 @@ export const sampleStore: PublicStoreStatus = {
     timezone: 'America/La_Paz',
     utcOffset: '-04:00',
   },
+  weeklyHours: DEFAULT_WEEKLY_BUSINESS_HOURS,
+  hoursSummary: '09:00–12:00 y 16:00–21:00',
   isOpenNow: true,
   acceptingOrders: true,
   orderingAvailable: true,

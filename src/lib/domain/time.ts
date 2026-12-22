@@ -43,6 +43,13 @@ export function getBusinessDateIso(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** ISO weekday in America/La_Paz: 1=Monday ... 7=Sunday. */
+export function getLocalWeekday(date: Date = new Date()): number {
+  const { year, month, day } = getLocalParts(date);
+  const utcDay = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay();
+  return utcDay === 0 ? 7 : utcDay;
+}
+
 export function getLocalMinutes(date: Date = new Date()): number {
   const { hour, minute } = getLocalParts(date);
   return Number(hour) * 60 + Number(minute);

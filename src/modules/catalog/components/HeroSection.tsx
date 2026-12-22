@@ -86,7 +86,7 @@ export function HeroSection({ store }: { store: PublicStoreStatus }) {
           <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#C68B59]" aria-hidden="true" />
           <div>
             <p className="font-semibold text-white">Horario</p>
-            <p>{COPY.store.hoursValue}</p>
+            <p>{store.hoursSummary ?? COPY.store.hoursValue}</p>
           </div>
         </div>
         <div className="flex items-start gap-2">

@@ -6,12 +6,14 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useAdminSettings, useUpdateAdminSettings, useUploadPaymentQr } from '../admin-settings.hooks';
 import type { StoreSettingsUpdatePayload } from '../admin-settings.api';
 import { adminSettingsErrorMessage } from '../error-message';
+import { BusinessHoursEditor } from './BusinessHoursEditor';
 import { CreatorProfileForm } from './CreatorProfileForm';
 import { DeliveryToggle } from './DeliveryToggle';
 import { PaymentQrUpload } from './PaymentQrUpload';
+import { StoreAvailabilityControl } from './StoreAvailabilityControl';
 import { StoreSettingsForm } from './StoreSettingsForm';
 
-type Section = 'store' | 'delivery' | 'creator';
+type Section = 'store' | 'availability' | 'schedule' | 'delivery' | 'creator';
 
 export function AdminSettingsPage() {
   const { data: settings, isLoading, isError, refetch } = useAdminSettings();
@@ -58,8 +60,9 @@ export function AdminSettingsPage() {
       <div>
         <h1 className="text-2xl font-black tracking-tight">Configuración de la tienda</h1>
         <p className="text-sm text-stone-600">
-          Horario: 09:00–12:00 y 16:00–21:00 (America/La_Paz). El recordatorio de delivery aparece en todas
-          las pantallas de administración cuando corresponde.
+          Abre o cierra la tienda, define el horario semanal por día (America/La_Paz, Potosí - Bolivia)
+          y activa el modo prueba si necesitas validar pedidos fuera de horario. Los cambios se guardan
+          en Supabase y se aplican al instante en la tienda pública y el checkout.
         </p>
       </div>
 
@@ -67,6 +70,7 @@ export function AdminSettingsPage() {
         <div className="flex flex-col gap-4" aria-busy="true">
           <Skeleton className="h-56 w-full" />
           <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-72 w-full" />
           <Skeleton className="h-56 w-full" />
         </div>
       ) : isError || !settings ? (
@@ -76,6 +80,30 @@ export function AdminSettingsPage() {
         />
       ) : (
         <>
+          <StoreAvailabilityControl
+            settings={settings}
+            pending={updateSettings.isPending}
+            error={errors.availability ?? null}
+            success={successes.availability ?? null}
+            onUpdate={(payload, successMessage) =>
+              void handleSettingsUpdate('availability', payload, successMessage)
+            }
+          />
+
+          <BusinessHoursEditor
+            businessHours={settings.businessHours}
+            pending={updateSettings.isPending}
+            error={errors.schedule ?? null}
+            success={successes.schedule ?? null}
+            onSave={(businessHours) =>
+              void handleSettingsUpdate(
+                'schedule',
+                { businessHours },
+                'Horario de atención guardado y aplicado a la tienda.',
+              )
+            }
+          />
+
           <StoreSettingsForm
             settings={settings}
             pending={updateSettings.isPending}

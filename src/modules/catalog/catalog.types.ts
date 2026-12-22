@@ -1,4 +1,5 @@
 import type { SelectionType } from '@/lib/supabase/types';
+import type { DayBusinessHours } from '@/lib/domain/hours';
 
 export interface BusinessHoursDto {
   morning: { open: string; close: string };
@@ -17,6 +18,8 @@ export interface PublicStoreStatus {
   address: string;
   whatsappNumber: string;
   hours: BusinessHoursDto;
+  weeklyHours?: DayBusinessHours[];
+  hoursSummary?: string;
   isOpenNow: boolean;
   acceptingOrders: boolean;
   orderingAvailable: boolean;

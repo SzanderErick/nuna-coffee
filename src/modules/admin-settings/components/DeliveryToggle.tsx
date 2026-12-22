@@ -5,7 +5,7 @@ import { formatLocalDateTime } from '@/lib/domain/time';
 import type { DeliveryWarningCode } from '@/lib/domain/delivery-warnings';
 
 const WARNING_LABEL: Record<DeliveryWarningCode, string> = {
-  OUTSIDE_BUSINESS_HOURS: 'Fuera del horario de atención (09:00–12:00 y 16:00–21:00).',
+  OUTSIDE_BUSINESS_HOURS: 'Fuera del horario de atención configurado.',
   ENABLED_OVER_4_HOURS: 'Activado por más de 4 horas continuas.',
 };
 

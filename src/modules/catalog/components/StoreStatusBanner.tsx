@@ -34,7 +34,7 @@ export function StoreStatusBanner({ store }: { store: PublicStoreStatus }) {
           <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[var(--nuna-caramel-dark)]" aria-hidden="true" />
           <div>
             <dt className="font-semibold">{COPY.store.hoursLabel}</dt>
-            <dd className="text-stone-700">{COPY.store.hoursValue}</dd>
+            <dd className="text-stone-700">{store.hoursSummary ?? COPY.store.hoursValue}</dd>
           </div>
         </div>
         <div className="flex items-start gap-2">

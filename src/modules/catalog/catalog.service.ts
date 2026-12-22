@@ -1,7 +1,15 @@
 import { AppError } from '@/lib/domain/errors';
-import { ADDRESS, BUSINESS_HOURS, isOpenNow } from '@/lib/domain/hours';
+import {
+  ADDRESS,
+  BUSINESS_HOURS,
+  computeStoreOpenState,
+  formatWeeklyHoursSummary,
+  normalizeWeeklyBusinessHours,
+  resolveStoreStatus,
+} from '@/lib/domain/hours';
 import { getSiteUrl } from '@/lib/env';
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { withStoreControls } from '@/lib/supabase/store-controls';
 import type {
   CategoryRow,
   OptionGroupRow,
@@ -26,14 +34,23 @@ export async function fetchStoreSettingsRow(): Promise<StoreSettingsRow> {
   if (error || !data) {
     throw new AppError('INTERNAL_ERROR', 'No se pudo cargar la configuración de la tienda.');
   }
-  return data as StoreSettingsRow;
+  return withStoreControls(data as StoreSettingsRow);
 }
 
 export function buildPublicStoreStatus(
   settings: StoreSettingsRow,
   now: Date = new Date(),
 ): PublicStoreStatus {
-  const open = isOpenNow(now);
+  const businessHours = normalizeWeeklyBusinessHours(settings.business_hours);
+  const state = computeStoreOpenState(
+    {
+      acceptingOrders: settings.accepting_orders,
+      storeStatus: resolveStoreStatus(settings.store_status),
+      businessHours,
+      testModeForceOpen: settings.test_mode_force_open === true,
+    },
+    now,
+  );
   let qrUrl = settings.payment_qr_image_url;
   if (qrUrl && settings.payment_qr_updated_at) {
     const version = new Date(settings.payment_qr_updated_at).getTime();
@@ -50,9 +67,11 @@ export function buildPublicStoreStatus(
       timezone: BUSINESS_HOURS.timezone,
       utcOffset: BUSINESS_HOURS.utcOffset,
     },
-    isOpenNow: open,
+    weeklyHours: businessHours,
+    hoursSummary: formatWeeklyHoursSummary(businessHours),
+    isOpenNow: state.isOpenNow,
     acceptingOrders: settings.accepting_orders,
-    orderingAvailable: settings.accepting_orders && open,
+    orderingAvailable: state.orderingAvailable,
     deliveryEnabled: settings.delivery_enabled,
     paymentQrImageUrl: qrUrl,
     paymentQrUpdatedAt: settings.payment_qr_updated_at,
@@ -109,6 +128,7 @@ export async function getPublicMenu(now: Date = new Date()): Promise<MenuRespons
     throw new AppError('INTERNAL_ERROR', 'No se pudo cargar la configuración de la tienda.');
   }
 
+  const settingsRow = await withStoreControls(settingsRes.data as StoreSettingsRow);
   const categories = (categoriesRes.data ?? []) as CategoryRow[];
   const products = (productsRes.data ?? []) as ProductRow[];
   const groups = (groupsRes.data ?? []) as OptionGroupRow[];
@@ -174,7 +194,7 @@ export async function getPublicMenu(now: Date = new Date()): Promise<MenuRespons
   }));
 
   return {
-    store: buildPublicStoreStatus(settingsRes.data as StoreSettingsRow, now),
+    store: buildPublicStoreStatus(settingsRow, now),
     categories: publicCategories,
   };
 }

@@ -23,14 +23,12 @@ export function StoreSettingsForm({
 }) {
   const [storeName, setStoreName] = useState(settings.storeName);
   const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber);
-  const [acceptingOrders, setAcceptingOrders] = useState(settings.acceptingOrders);
   const [localError, setLocalError] = useState<string | null>(null);
 
   useEffect(() => {
     setStoreName(settings.storeName);
     setWhatsappNumber(settings.whatsappNumber);
-    setAcceptingOrders(settings.acceptingOrders);
-  }, [settings.storeName, settings.whatsappNumber, settings.acceptingOrders]);
+  }, [settings.storeName, settings.whatsappNumber]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -47,7 +45,6 @@ export function StoreSettingsForm({
     onSubmit({
       storeName: name,
       whatsappNumber: whatsappNumber.trim(),
-      acceptingOrders,
     });
   };
 
@@ -62,7 +59,8 @@ export function StoreSettingsForm({
         Datos de la tienda y pedidos
       </h2>
       <p className="mt-1 text-sm text-stone-600">
-        El número de WhatsApp recibe el botón de contacto de los clientes. La dirección y el horario son fijos.
+        El número de WhatsApp recibe el botón de contacto de los clientes. La dirección es fija; el
+        estado y horario se configuran arriba.
       </p>
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4" noValidate>
         {shownError ? (
@@ -110,25 +108,14 @@ export function StoreSettingsForm({
           </div>
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-stone-600">
-              Horario fijo
+              Horario y estado
             </dt>
-            <dd className="mt-0.5 font-medium">{COPY.store.hoursValue} (America/La_Paz)</dd>
+            <dd className="mt-0.5 font-medium">
+              {settings.hoursSummary} (America/La_Paz) ·{' '}
+              {settings.orderingAvailable ? 'Recibiendo pedidos' : 'Sin pedidos ahora'}
+            </dd>
           </div>
         </dl>
-        <label className="flex items-start gap-2 text-sm font-semibold">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4"
-            checked={acceptingOrders}
-            onChange={(event) => setAcceptingOrders(event.target.checked)}
-          />
-          <span>
-            Recibiendo pedidos
-            <span className="block text-xs font-normal text-stone-600">
-              Si lo desactivas, el checkout rechazará pedidos aunque la tienda esté en horario.
-            </span>
-          </span>
-        </label>
         <div className="flex justify-end">
           <Button type="submit" disabled={pending}>
             {pending ? 'Guardando…' : 'Guardar datos de la tienda'}

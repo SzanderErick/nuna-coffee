@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { GET as settingsGet, PATCH as settingsPatch } from '@/app/api/admin/settings/route';
 import { resetRateLimits } from '@/lib/api/rate-limit';
+import { createDefaultWeeklyBusinessHours } from '@/lib/domain/hours';
 import { mapStoreSettingsAdmin } from '@/modules/admin-settings/admin-settings.service';
 import { storeSettingsUpdateSchema } from '@/modules/admin-settings/admin-settings.schemas';
 import type { StoreSettingsRow } from '@/lib/supabase/types';
@@ -69,6 +70,53 @@ describe('admin settings API guards, mapping, and schemas', () => {
 
     const paused = mapStoreSettingsAdmin({ ...settingsRow, accepting_orders: false }, openNow);
     expect(paused.orderingAvailable).toBe(false);
+
+    const defaultHours = createDefaultWeeklyBusinessHours();
+    const manualOpen = mapStoreSettingsAdmin(
+      {
+        ...settingsRow,
+        accepting_orders: false,
+        store_status: 'OPEN',
+        business_hours: defaultHours,
+      },
+      closedNow,
+    );
+    expect(manualOpen.storeStatus).toBe('OPEN');
+    expect(manualOpen.scheduleOpenNow).toBe(false);
+    expect(manualOpen.isOpenNow).toBe(true);
+    expect(manualOpen.orderingAvailable).toBe(true);
+
+    const manualClosed = mapStoreSettingsAdmin(
+      { ...settingsRow, store_status: 'CLOSED', business_hours: defaultHours },
+      openNow,
+    );
+    expect(manualClosed.isOpenNow).toBe(false);
+    expect(manualClosed.orderingAvailable).toBe(false);
+
+    const testMode = mapStoreSettingsAdmin(
+      {
+        ...settingsRow,
+        accepting_orders: false,
+        store_status: 'CLOSED',
+        business_hours: defaultHours,
+        test_mode_force_open: true,
+      },
+      closedNow,
+    );
+    expect(testMode.testModeForceOpen).toBe(true);
+    expect(testMode.isOpenNow).toBe(true);
+    expect(testMode.orderingAvailable).toBe(true);
+
+    const customHours = defaultHours.map((day) =>
+      day.day === 2 ? { day: 2, closed: true, intervals: [] } : day,
+    );
+    const closedTuesday = mapStoreSettingsAdmin(
+      { ...settingsRow, business_hours: customHours },
+      boliviaDate('2026-12-22T10:30'),
+    );
+    expect(closedTuesday.scheduleOpenNow).toBe(false);
+    expect(closedTuesday.orderingAvailable).toBe(false);
+    expect(closedTuesday.hoursSummary).toContain('Mar cerrado');
   });
 
   it('validates settings update payloads and WhatsApp number input', () => {
@@ -82,5 +130,39 @@ describe('admin settings API guards, mapping, and schemas', () => {
     expect(storeSettingsUpdateSchema.safeParse({ storeName: '' }).success).toBe(false);
     expect(storeSettingsUpdateSchema.safeParse({}).success).toBe(false);
     expect(storeSettingsUpdateSchema.safeParse({ unknown: true }).success).toBe(false);
+    expect(storeSettingsUpdateSchema.safeParse({ storeStatus: 'OPEN' }).success).toBe(true);
+    expect(storeSettingsUpdateSchema.safeParse({ storeStatus: 'CLOSED' }).success).toBe(true);
+    expect(storeSettingsUpdateSchema.safeParse({ storeStatus: 'AUTO' }).success).toBe(true);
+    expect(storeSettingsUpdateSchema.safeParse({ storeStatus: 'OTHER' }).success).toBe(false);
+    expect(storeSettingsUpdateSchema.safeParse({ testModeForceOpen: true }).success).toBe(true);
+
+    const defaultHours = createDefaultWeeklyBusinessHours();
+    expect(storeSettingsUpdateSchema.safeParse({ businessHours: defaultHours }).success).toBe(true);
+    expect(
+      storeSettingsUpdateSchema.safeParse({ businessHours: defaultHours.slice(0, 6) }).success,
+    ).toBe(false);
+    const badOrder = defaultHours.map((day) =>
+      day.day === 1 ? { ...day, intervals: [{ open: '12:00', close: '09:00' }] } : day,
+    );
+    expect(storeSettingsUpdateSchema.safeParse({ businessHours: badOrder }).success).toBe(false);
+    const overlapping = defaultHours.map((day) =>
+      day.day === 1
+        ? {
+            day: 1,
+            closed: false,
+            intervals: [
+              { open: '09:00', close: '13:00' },
+              { open: '12:00', close: '21:00' },
+            ],
+          }
+        : day,
+    );
+    expect(storeSettingsUpdateSchema.safeParse({ businessHours: overlapping }).success).toBe(false);
+    const closedWithNoIntervals = defaultHours.map((day) =>
+      day.day === 1 ? { day: 1, closed: true, intervals: [] } : day,
+    );
+    expect(storeSettingsUpdateSchema.safeParse({ businessHours: closedWithNoIntervals }).success).toBe(
+      true,
+    );
   });
 });

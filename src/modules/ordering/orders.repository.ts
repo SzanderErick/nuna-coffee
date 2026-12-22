@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { withStoreControls } from '@/lib/supabase/store-controls';
 import type {
   CategoryRow,
   OptionGroupRow,
@@ -34,7 +35,7 @@ export async function fetchStoreSettingsForOrder(): Promise<StoreSettingsRow> {
     .eq('id', 1)
     .maybeSingle();
   if (error || !data) throw new Error('store_settings_unavailable');
-  return data as StoreSettingsRow;
+  return withStoreControls(data as StoreSettingsRow);
 }
 
 export async function fetchOrderableMenuRows(): Promise<OrderableMenuRows> {

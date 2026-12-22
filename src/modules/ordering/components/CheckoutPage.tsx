@@ -125,7 +125,7 @@ export function CheckoutPage() {
                 </div>
                 <p className="mt-3 text-xs text-stone-600">
                   {store.deliveryEnabled ? COPY.store.deliveryAvailable : COPY.store.pickupOnly} ·{' '}
-                  {COPY.store.hoursValue}
+                  {store.hoursSummary ?? COPY.store.hoursValue}
                 </p>
               </div>
             </aside>

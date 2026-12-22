@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DEFAULT_WEEKLY_BUSINESS_HOURS } from '@/lib/domain/hours';
 import { sampleStore } from '../helpers/fixtures';
 
 vi.mock('@/modules/admin-settings/admin-settings.hooks', () => ({
@@ -20,10 +21,15 @@ function settings(overrides: Partial<StoreSettingsAdmin> = {}): StoreSettingsAdm
     address: sampleStore.address,
     whatsappNumber: sampleStore.whatsappNumber,
     acceptingOrders: true,
+    storeStatus: 'AUTO',
+    businessHours: DEFAULT_WEEKLY_BUSINESS_HOURS,
+    hoursSummary: '09:00–12:00 y 16:00–21:00',
+    testModeForceOpen: false,
     deliveryEnabled: true,
     deliveryEnabledAt: '2026-12-22T09:00:00.000Z',
     deliveryWarnings: [],
     isOpenNow: true,
+    scheduleOpenNow: true,
     orderingAvailable: true,
     paymentQrImageUrl: sampleStore.paymentQrImageUrl,
     paymentQrUpdatedAt: sampleStore.paymentQrUpdatedAt,

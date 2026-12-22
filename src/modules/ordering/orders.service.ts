@@ -1,6 +1,10 @@
 import { AppError } from '@/lib/domain/errors';
 import { getBusinessDateKey } from '@/lib/domain/time';
-import { isOrderingAvailable } from '@/lib/domain/hours';
+import {
+  computeStoreOpenState,
+  normalizeWeeklyBusinessHours,
+  resolveStoreStatus,
+} from '@/lib/domain/hours';
 import { normalizeFullName, normalizePhone, cleanOptionalText } from '@/lib/domain/normalizers';
 import { generateTrackingToken, generateUuid } from '@/lib/domain/ids';
 import { computeLineTotalCents, computeUnitPriceCents } from '@/lib/domain/pricing';
@@ -60,8 +64,17 @@ export async function createOrder(input: CreateOrderInput): Promise<OrderCreated
     throw new AppError('INTERNAL_ERROR');
   });
 
-  // Store gating: accepting orders + business hours in America/La_Paz.
-  if (!isOrderingAvailable({ acceptingOrders: settings.accepting_orders }, now)) {
+  // Store gating: live DB state, weekly schedule, manual override and test mode in America/La_Paz.
+  const availability = computeStoreOpenState(
+    {
+      acceptingOrders: settings.accepting_orders,
+      storeStatus: resolveStoreStatus(settings.store_status),
+      businessHours: normalizeWeeklyBusinessHours(settings.business_hours),
+      testModeForceOpen: settings.test_mode_force_open === true,
+    },
+    now,
+  );
+  if (!availability.orderingAvailable) {
     throw new AppError('STORE_CLOSED');
   }
 

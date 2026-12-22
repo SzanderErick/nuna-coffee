@@ -12,8 +12,11 @@ export function useMenu() {
   return useQuery({
     queryKey: catalogKeys.menu,
     queryFn: fetchMenu,
-    refetchInterval: 30_000,
+    staleTime: 0,
+    refetchInterval: 15_000,
     refetchIntervalInBackground: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -21,7 +24,10 @@ export function useStoreStatus() {
   return useQuery({
     queryKey: catalogKeys.storeStatus,
     queryFn: fetchStoreStatus,
-    refetchInterval: 30_000,
+    staleTime: 0,
+    refetchInterval: 10_000,
     refetchIntervalInBackground: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }

@@ -34,7 +34,9 @@ export function StoreFooter({ store }: { store: PublicStoreStatus | null }) {
             <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#C68B59]" aria-hidden="true" />
             <div>
               <p className="font-semibold text-white">Horario</p>
-              <p className="text-[#F3E9DF]/75">09:00 a 12:00 · 16:00 a 21:00</p>
+              <p className="text-[#F3E9DF]/75">
+                Horario: {store?.hoursSummary ?? COPY.store.hoursValue}
+              </p>
             </div>
           </div>
         </div>

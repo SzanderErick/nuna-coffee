@@ -63,6 +63,9 @@ export interface StoreSettingsRow {
   address: string;
   whatsapp_number: string;
   accepting_orders: boolean;
+  store_status?: 'AUTO' | 'OPEN' | 'CLOSED' | null;
+  business_hours?: unknown;
+  test_mode_force_open?: boolean | null;
   delivery_enabled: boolean;
   delivery_enabled_at: string | null;
   payment_qr_image_path: string | null;

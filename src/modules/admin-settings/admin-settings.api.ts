@@ -1,10 +1,14 @@
 import { apiFetch } from '@/lib/api/client';
-import type { PaymentQrResponse, StoreSettingsAdmin } from './admin-settings.types';
+import type { DayBusinessHours } from '@/lib/domain/hours';
+import type { PaymentQrResponse, StoreSettingsAdmin, StoreManualStatus } from './admin-settings.types';
 
 export interface StoreSettingsUpdatePayload {
   storeName?: string;
   whatsappNumber?: string;
   acceptingOrders?: boolean;
+  storeStatus?: StoreManualStatus;
+  businessHours?: DayBusinessHours[];
+  testModeForceOpen?: boolean;
   deliveryEnabled?: boolean;
   creatorName?: string;
   creatorBio?: string;
